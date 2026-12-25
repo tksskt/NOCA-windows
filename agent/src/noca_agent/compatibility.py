@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 """Agent-only tool adaptations for specific upstream IDs. Never change the routing alias."""
 from __future__ import annotations

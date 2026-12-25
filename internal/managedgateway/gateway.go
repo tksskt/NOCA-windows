@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package managedgateway
 
@@ -598,7 +599,7 @@ func AtomicWrite(path string, data []byte, mode os.FileMode) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := hostfs.Rename(tmp, path); err != nil {
 		return err
 	}
 	return hostfs.SyncDir(dir)
@@ -828,14 +829,14 @@ func persistLegacyGeneratedCredentials(ctx context.Context, value Manifest, boot
 		return err
 	}
 	for _, name := range []string{"server", "client"} {
-		if err := os.Rename(filepath.Join(bootstrap, name), filepath.Join(value.TLSDir, name)); err != nil {
+		if err := hostfs.Rename(filepath.Join(bootstrap, name), filepath.Join(value.TLSDir, name)); err != nil {
 			return err
 		}
 	}
-	if err := os.Rename(filepath.Join(bootstrap, caCertificateFilename), filepath.Join(value.TLSDir, caCertificateFilename)); err != nil {
+	if err := hostfs.Rename(filepath.Join(bootstrap, caCertificateFilename), filepath.Join(value.TLSDir, caCertificateFilename)); err != nil {
 		return err
 	}
-	if err := os.Rename(filepath.Join(bootstrap, "jwt"), value.JWTDir); err != nil {
+	if err := hostfs.Rename(filepath.Join(bootstrap, "jwt"), value.JWTDir); err != nil {
 		return err
 	}
 	_ = os.RemoveAll(bootstrap)

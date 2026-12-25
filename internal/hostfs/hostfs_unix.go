@@ -13,6 +13,9 @@ import (
 // Secure applies mode to an existing path.
 func Secure(path string, mode fs.FileMode) error { return os.Chmod(path, mode) }
 
+// SecureForSandboxes applies the usual private mode; only Windows sandboxes need more.
+func SecureForSandboxes(path string) error { return Secure(path, 0o700) }
+
 // SecureFile applies mode to an open file.
 func SecureFile(f *os.File, mode fs.FileMode) error { return f.Chmod(mode) }
 

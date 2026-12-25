@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package operationjournal
 
@@ -176,7 +177,7 @@ func durableWrite(path string, data []byte, mode os.FileMode) error {
 		return err
 	}
 	defer func() { _ = os.Remove(temporary) }()
-	if err := os.Rename(temporary, path); err != nil {
+	if err := hostfs.Rename(temporary, path); err != nil {
 		return err
 	}
 	return hostfs.SyncDir(dir)

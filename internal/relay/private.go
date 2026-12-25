@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package relay
 
@@ -120,7 +121,7 @@ func AtomicPrivate(path string, data []byte) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(f.Name(), path)
+	return hostfs.Rename(f.Name(), path)
 }
 
 func LoadKey(parent context.Context, directory string) ([]byte, error) {

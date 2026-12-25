@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 """Protected task launch must retain the user's ordinary run approval policy."""
 from types import SimpleNamespace

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package vm
 
@@ -189,7 +190,7 @@ func (w *servicePackageEnsureWorkflow) publishVerifiedPair(archivePath, manifest
 			return fmt.Errorf("protect verified service package: %w", err)
 		}
 	}
-	if err := os.Rename(manifestPath, w.localPath+servicePackageManifestSuffix); err != nil {
+	if err := hostfs.Rename(manifestPath, w.localPath+servicePackageManifestSuffix); err != nil {
 		return fmt.Errorf("cache signed service manifest: %w", err)
 	}
 	if err := finalizeCachedArchive(archivePath, w.localPath); err != nil {

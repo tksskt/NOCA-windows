@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 """Real tool permission checks; CI runs these in the deployed Linux image."""
 import asyncio
@@ -70,7 +71,7 @@ class UnsupportedPlatformTests(unittest.IsolatedAsyncioTestCase):
             execute.assert_not_called()
 
 
-@unittest.skipIf(os.name == "nt", "requires /bin/bash; task commands are unavailable on Windows")
+@unittest.skipIf(os.name == "nt", "requires /bin/bash; see test_windows_command.py")
 class TaskCommandEnvironmentTests(unittest.IsolatedAsyncioTestCase):
     async def test_terminal_profile_only_inherits_allowed_environment(self):
         with tempfile.TemporaryDirectory() as directory:

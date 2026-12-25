@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -118,5 +120,59 @@ func TestSharedModeAndSyncDir(t *testing.T) {
 	}
 	if err := SyncDir(filepath.Join(dir, "missing")); err == nil {
 		t.Fatal("missing directory accepted")
+	}
+}
+
+func TestSecureForSandboxesAllowsOnlyReading(t *testing.T) {
+	dir := t.TempDir()
+	for range 2 { // The second call finds the list in place.
+		if err := SecureForSandboxes(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{dir, file} {
+		entries, _, err := accessList(path)
+		if err != nil || len(entries) != 2 {
+			t.Fatalf("%s: %d entries, %v", path, len(entries), err)
+		}
+		const writing = windows.FILE_WRITE_DATA | windows.FILE_APPEND_DATA | windows.FILE_WRITE_ATTRIBUTES | windows.DELETE | windows.WRITE_DAC | windows.WRITE_OWNER
+		sid := (*windows.SID)(unsafe.Pointer(&entries[1].SidStart))
+		if sid.String() != allAppPackages || entries[1].Mask&writing != 0 {
+			t.Fatalf("%s: %s may do %#x", path, sid, entries[1].Mask)
+		}
+	}
+	if private(t, dir) {
+		t.Fatal("a shared folder counts as private")
+	}
+}
+
+func TestRenameWaitsForAReader(t *testing.T) {
+	dir := t.TempDir()
+	from, to := filepath.Join(dir, "new"), filepath.Join(dir, "old")
+	for _, path := range []string{from, to} {
+		if err := os.WriteFile(path, []byte(path), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader, err := os.Open(to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(from, to); err == nil {
+		t.Fatal("Windows replaced an open file; the test needs another obstacle")
+	}
+	time.AfterFunc(100*time.Millisecond, func() { _ = reader.Close() })
+	if err := Rename(from, to); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(to); err != nil || string(data) != from {
+		t.Fatalf("%q %v", data, err)
+	}
+	if err := Rename(from, to); !os.IsNotExist(err) {
+		t.Fatalf("missing source: %v", err)
 	}
 }

@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 The NOCA Windows port contributors
+# SPDX-License-Identifier: Apache-2.0
+
+name: Windows CI
+
+on:
+  push:
+    branches: [main, windows-native]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: 1.26.12
+
+jobs:
+  go:
+    name: Go tests
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: Unit tests
+        run: go test ./...
+      - name: Vet
+        run: go vet ./...
+
+  agent:
+    name: Agent tests
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.12.7'
+          enable-cache: true
+          cache-dependency-glob: agent/uv.lock
+      - name: Install locked dependencies
+        run: uv sync --locked --extra test
+      - name: Unit tests
+        run: uv run --frozen --extra test python -m pytest tests -q -p no:cacheprovider
+
+  package:
+    name: Build the release package
+    needs: [go, agent]
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - uses: actions/setup-python@v6
+        id: python
+        with:
+          python-version: '3.12'
+      - name: Build
+        shell: pwsh
+        env:
+          PYTHON_FOLDER: ${{ steps.python.outputs.python-path }}
+        run: python scripts/build_windows_release.py --python (Split-Path $env:PYTHON_FOLDER) --version 0.0.0-ci --output dist
+      - name: Install and remove the package
+        shell: powershell
+        run: |
+          Expand-Archive (Get-Item dist\noca-*-windows-amd64.zip) unpacked
+          .\unpacked\install.ps1 -Destination "$env:RUNNER_TEMP\noca" -SkipPath
+          & "$env:RUNNER_TEMP\noca\noca.exe" version
+          .\unpacked\install.ps1 -Destination "$env:RUNNER_TEMP\noca" -SkipPath -Uninstall
+          if (Test-Path "$env:RUNNER_TEMP\noca") { throw 'files remain' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noca-windows-amd64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7

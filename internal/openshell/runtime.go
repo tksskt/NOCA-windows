@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package openshell
 
@@ -429,7 +430,7 @@ func writeAtomicFile(path string, data []byte, mode os.FileMode) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	if err := hostfs.Rename(tmp, path); err != nil {
 		return err
 	}
 	return hostfs.SyncDir(dir)
@@ -450,7 +451,7 @@ func installCacheSymlink(cacheDir, binaryPath, target string) error {
 	if err := os.Symlink(target, tmp); err != nil {
 		return fmt.Errorf("link external OpenShell binary: %w", err)
 	}
-	if err := os.Rename(tmp, binaryPath); err != nil {
+	if err := hostfs.Rename(tmp, binaryPath); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("install OpenShell binary link: %w", err)
 	}
@@ -819,7 +820,7 @@ func extractNamedBinary(archiveBytes []byte, dstDir, binaryName string) error {
 			_ = os.Remove(tmp)
 		}
 	}()
-	if err := os.Rename(tmp, filepath.Join(dstDir, binaryName)); err != nil {
+	if err := hostfs.Rename(tmp, filepath.Join(dstDir, binaryName)); err != nil {
 		return fmt.Errorf("install OpenShell binary: %w", err)
 	}
 	tmp = ""

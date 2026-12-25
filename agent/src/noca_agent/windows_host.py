@@ -32,7 +32,14 @@ _ID = re.compile(r"[0-9a-f]{32}")
 def _write(path: Path, value: dict) -> None:
     partial = path.with_suffix(".partial")
     partial.write_text(json.dumps(value), encoding="utf-8")
-    os.replace(partial, path)
+    for attempt in range(100):
+        try:
+            os.replace(partial, path)
+            return
+        except PermissionError:  # A reader or a virus scanner has the file open.
+            if attempt == 99:
+                raise
+            time.sleep(0.02)
 
 
 def _start(request: dict, runs: Path) -> tuple[subprocess.Popen, Path]:

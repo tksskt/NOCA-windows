@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 """Commands in the existing sandbox, with writes restricted to the active task."""
 from __future__ import annotations
@@ -9,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -20,15 +22,29 @@ OUTPUT_LIMIT = 1024 * 1024  # Per stream, retained in tool history.
 
 def task_workspace(identity: Path) -> Path:
     """The trusted executor workspace identifies the task, never a model argument."""
-    key = hashlib.sha256(os.fsencode(identity.resolve())).hexdigest()
+    source = os.fsencode(identity.resolve())
     if os.name == 'nt':
-        # The user's own temporary folder; there is no shared /tmp or numeric user ID.
-        return Path(tempfile.gettempdir()).resolve() / 'noca-agent' / key
+        from ._windows_command import identities
+        # A sandbox that was created again has a new identity and cannot use the
+        # old folder. As with /tmp in a container, temporary files are then gone.
+        source += (identities()[1] or '').encode()
+    key = hashlib.sha256(source).hexdigest()
+    if os.name == 'nt':
+        # The sandbox's work folder, else the user's own temporary folder.
+        base = os.environ.get('NOCA_TASK_FILES') or Path(tempfile.gettempdir()) / 'noca-agent'
+        return Path(base).resolve() / key
     return Path('/tmp').resolve() / f'noca-agent-{os.getuid()}' / key
 
 
 def prepare_workspace(identity: Path) -> Path:
     root = task_workspace(identity)
+    if os.name == 'nt':
+        from ._windows_command import create_folder, identities, task_identity
+        root.parent.mkdir(parents=True, exist_ok=True)
+        create_folder(root)
+        if not private_directory(root, {task_identity(root), identities()[1]}):
+            raise ServiceError('unsafe_local_workspace')
+        return root
     for directory in (root.parent, root):
         directory.mkdir(mode=0o700, exist_ok=True)
         if not private_directory(directory):
@@ -37,15 +53,35 @@ def prepare_workspace(identity: Path) -> Path:
 
 
 def guarded_argv(root: Path, action: str, argument: str) -> list[str]:
+    if sys.platform == 'win32':
+        return [sys.executable, '-I', '-B', str(Path(__file__).with_name('_windows_command.py')),
+                'supervise', str(root), str(os.getpid()), action, argument]
     if sys.platform != 'linux':
         raise ServiceError('task_write_guard_unavailable')
     return [sys.executable, '-I', '-B', str(Path(__file__).with_name('_write_guard.py')),
             str(root), action, argument]
 
 
+def command_environment(root: Path) -> dict[str, str]:
+    names = ('PATH', 'LANG', 'LC_ALL', 'OPENSHELL')
+    if sys.platform == 'win32':
+        names += ('SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'COMSPEC', 'PATHEXT', 'NUMBER_OF_PROCESSORS')
+    environment = {key: os.environ[key] for key in names if key in os.environ}
+    environment |= {'HOME': str(root), 'TMPDIR': str(root),
+                    'XDG_CACHE_HOME': str(root / '.cache'), 'PYTHONDONTWRITEBYTECODE': '1'}
+    if sys.platform == 'win32':
+        environment |= {'USERPROFILE': str(root), 'TEMP': str(root), 'TMP': str(root), 'PYTHONUTF8': '1',
+                        'PATH': os.pathsep.join([str(Path(sys.executable).parent), environment.get('PATH', '')])}
+    return environment
+
+
 async def run_local_command(identity: Path, command: str, timeout: float, *, action: str = 'command', content: str | None = None) -> dict:
     # Probe support before creating anything; there is deliberately no host-shell fallback.
     root = task_workspace(identity)
+    if sys.platform == 'win32' and action == 'command':
+        # Commands are Python source here, passed as input: Windows limits the
+        # command line to 32,767 characters.
+        command, content = '', command
     args = guarded_argv(root, action, command)
     prepare_workspace(identity)
     control = None
@@ -56,13 +92,13 @@ async def run_local_command(identity: Path, command: str, timeout: float, *, act
         args = [sys.executable, '-I', '-B', str(Path(__file__).with_name('_command_supervisor.py')),
                 str(child_control), *args]
         options['pass_fds'] = (child_control,)
+    if sys.platform == 'win32':
+        options['creationflags'] = subprocess.CREATE_NO_WINDOW
     try:
         process = await asyncio.create_subprocess_exec(
             *args, cwd=root, stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-            env={**{key: os.environ[key] for key in ('PATH', 'LANG', 'LC_ALL', 'OPENSHELL') if key in os.environ},
-                 'HOME': str(root), 'TMPDIR': str(root),
-                 'XDG_CACHE_HOME': str(root / '.cache'), 'PYTHONDONTWRITEBYTECODE': '1'},
+            env=command_environment(root),
             start_new_session=True, **options,
         )
     except BaseException:
@@ -75,7 +111,7 @@ async def run_local_command(identity: Path, command: str, timeout: float, *, act
 
     async def send_input():
         try:
-            if action != 'command':
+            if content is not None or action != 'command':
                 process.stdin.write(json.dumps({'content': content}).encode())
                 await process.stdin.drain()
         except (BrokenPipeError, ConnectionResetError):

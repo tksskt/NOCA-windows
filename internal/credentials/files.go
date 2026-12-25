@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package credentials
 
@@ -147,7 +148,7 @@ func WritePrivate(path string, data []byte) error {
 	if err := f.Close(); err != nil {
 		return ErrUnavailable
 	}
-	if err := os.Rename(f.Name(), path); err != nil {
+	if err := hostfs.Rename(f.Name(), path); err != nil {
 		return ErrUnavailable
 	}
 	if err := hostfs.SyncDir(dir); err != nil {

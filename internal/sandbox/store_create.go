@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package sandbox
 
@@ -242,6 +243,7 @@ func (c *managedSandboxCreation) creationIntentRecord(installationID, gatewayNam
 		GatewayName:        gatewayName,
 		GatewayEndpoint:    gatewayEndpoint,
 		InstallationID:     installationID,
+		GatewayRun:         c.manager.gatewayRun(),
 		OwnershipLabels:    OwnershipLabelSnapshot{ManagedBy: ManagedByValue, InstallationID: installationID},
 
 		ImageVerificationSkipped: c.opts.SkipImageVerification && agentRuntimeForCreateOptions(c.opts) == sandboxpkg.RuntimeNative,

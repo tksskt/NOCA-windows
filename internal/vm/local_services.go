@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package vm
 
@@ -167,7 +168,7 @@ func writeLocalServiceFile(destination string, content io.Reader, mode os.FileMo
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(file.Name(), destination)
+	return hostfs.Rename(file.Name(), destination)
 }
 
 type localLockSession struct {

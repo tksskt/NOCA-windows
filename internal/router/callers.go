@@ -14,7 +14,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/gofrs/flock"
 
@@ -81,17 +80,13 @@ func updateCallers(change func(map[string]string)) error {
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
-	// The router can hold the old file open for a moment.
-	for attempt := 0; err == nil; attempt++ {
-		if err = os.Rename(file.Name(), callersPath()); err == nil {
-			return nil
-		}
-		if attempt < 20 {
-			time.Sleep(50 * time.Millisecond)
-			err = nil
-		}
+	if err == nil {
+		err = hostfs.Rename(file.Name(), callersPath())
 	}
-	return fmt.Errorf("save router callers: %w", err)
+	if err != nil {
+		return fmt.Errorf("save router callers: %w", err)
+	}
+	return nil
 }
 
 // RegisterCaller creates the key of a caller and replaces an earlier one. The

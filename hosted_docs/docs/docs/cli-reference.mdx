@@ -655,7 +655,7 @@ Manage sandboxes (provisioning, lifecycle, task execution)
 noca sandbox [command]
 ```
 
-Subcommands: `config`, `create`, `destroy`, `edit`, `info`, `link`, `list`, `log`, `mcp`, `skill`, `status`, `tools`, `unlink`, `upload`.
+Subcommands: `config`, `create`, `destroy`, `edit`, `info`, `link`, `list`, `log`, `mcp`, `restore`, `skill`, `status`, `tools`, `unlink`, `upload`.
 
 ### sandbox config
 
@@ -705,7 +705,7 @@ noca sandbox create [flags]
 
 | Option | Meaning and default |
 | --- | --- |
-| `--agent-image string` | NOCA agent image repository or full tag/digest reference |
+| `--agent-image string` | NOCA agent image repository or full tag/digest reference; on Windows, the path of an agent bundle (.zip) |
 | `--base-tag string` | Agent image tag; defaults to latest |
 | `--codex` | Use the Codex sandbox image |
 | `--lite` | Create a Lite sandbox for direct service requests (task view, send and session) |
@@ -795,6 +795,15 @@ Synchronize local MCP policy and discovery
 
 ```text
 noca sandbox mcp sync <target> [flags]
+```
+
+### sandbox restore
+
+Start a Windows sandbox again after its gateway stopped. Configuration, target link and task records are kept.
+An interrupted task continues only when you ask for it: noca task start &lt;target&gt; --task-id &lt;id&gt;
+
+```text
+noca sandbox restore <target> [flags]
 ```
 
 ### sandbox skill

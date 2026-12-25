@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/NVIDIA/NOCA/internal/buildinfo"
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/openshell"
@@ -59,13 +60,19 @@ func (Packages) PrepareSandbox(id string, pkg sandboxpkg.ExtractedPackage) (stri
 	return packagePath, err
 }
 
-// VerifyBaseImage fails closed: no publisher signs Windows bundles yet.
+// VerifyBaseImage accepts only the bundle that this build of noca was released with.
 func (Packages) VerifyBaseImage(_ context.Context, image string, _ map[string]string) (string, error) {
 	hash, err := hashFile(image)
 	if err != nil {
 		return "", err
 	}
-	return "", fmt.Errorf("agent bundles for Windows are not signed yet; compare SHA-256 %s with the one your build printed, then repeat with --skip-image-verification", hash)
+	if buildinfo.AgentBundleSHA256 == "" {
+		return "", fmt.Errorf("this build of noca does not name its agent bundle; compare SHA-256 %s with the one your build printed, then repeat with --skip-image-verification", hash)
+	}
+	if !strings.EqualFold(hash, buildinfo.AgentBundleSHA256) {
+		return "", fmt.Errorf("the agent bundle has SHA-256 %s, but this release of noca belongs to %s; use the bundle of the same release", hash, buildinfo.AgentBundleSHA256)
+	}
+	return image, nil
 }
 
 type bundleIndex struct {
@@ -89,6 +96,9 @@ func importBundle(archivePath string) (string, string, error) {
 	}
 	folder := filepath.Join(bundlesDir(), hash)
 	if verifyBundle(folder) == nil {
+		if err := hostfs.SecureForSandboxes(folder); err != nil {
+			return "", "", err
+		}
 		return hash, folder, nil
 	}
 	if err := hostfs.MkdirAll(bundlesDir()); err != nil {
@@ -99,7 +109,8 @@ func importBundle(archivePath string) (string, string, error) {
 		return "", "", err
 	}
 	defer func() { _ = os.RemoveAll(temporary) }()
-	if err := hostfs.Secure(temporary, 0o700); err != nil {
+	// Set the list first: the extracted files inherit it.
+	if err := hostfs.SecureForSandboxes(temporary); err != nil {
 		return "", "", err
 	}
 	if err := extractBundle(archivePath, temporary); err != nil {
@@ -112,7 +123,7 @@ func importBundle(archivePath string) (string, string, error) {
 	if err := os.RemoveAll(folder); err != nil {
 		return "", "", fmt.Errorf("replace damaged agent bundle: %w", err)
 	}
-	if err := retry(func() error { return os.Rename(temporary, folder) }); err != nil {
+	if err := hostfs.Rename(temporary, folder); err != nil {
 		return "", "", err
 	}
 	return hash, folder, nil

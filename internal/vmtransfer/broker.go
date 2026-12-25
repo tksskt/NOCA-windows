@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package vmtransfer
 
@@ -91,7 +92,7 @@ func (b *Broker) save(r *Record) error {
 	if ce != nil {
 		return ce
 	}
-	return os.Rename(f.Name(), p)
+	return hostfs.Rename(f.Name(), p)
 }
 func (b *Broker) load(scope, id string) (*Record, error) {
 	if !validID(id) {

@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/NVIDIA/NOCA/internal/buildinfo"
 	"github.com/NVIDIA/NOCA/internal/config"
@@ -233,18 +232,5 @@ func extractWindowsProgram(reader *zip.Reader, dir, name string, program windows
 	} else if got != program.sha256 {
 		return errors.New("the program does not match its pinned SHA-256")
 	}
-	return renameWhenScanned(temporary.Name(), filepath.Join(dir, name))
-}
-
-// renameWhenScanned retries for a moment, because virus scanners open a new
-// program right after it is written.
-func renameWhenScanned(from, to string) error {
-	var err error
-	for range 20 {
-		if err = os.Rename(from, to); err == nil {
-			return nil
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	return err
+	return hostfs.Rename(temporary.Name(), filepath.Join(dir, name))
 }

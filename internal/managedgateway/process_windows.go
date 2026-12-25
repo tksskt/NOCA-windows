@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package managedgateway
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"syscall"
@@ -34,6 +36,22 @@ func processAlive(pid int) bool {
 	var code uint32
 	return windows.GetExitCodeProcess(handle, &code) == nil && code == 259 // STILL_ACTIVE
 }
+
+// processRun tells two runs of a process apart, also when Windows gives the
+// second one the same number. It is empty when the process is gone.
+func processRun(pid int) string {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if err != nil || !processAlive(pid) {
+		return ""
+	}
+	defer func() { _ = windows.CloseHandle(handle) }()
+	var started, ended, kernel, user windows.Filetime
+	if windows.GetProcessTimes(handle, &started, &ended, &kernel, &user) != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d-%d", pid, started.Nanoseconds())
+}
+
 func processFileUID(os.FileInfo) (int, error) {
 	return 0, errors.New("inspect process UID: unsupported stat metadata")
 }

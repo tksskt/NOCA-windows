@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package localmcp
 
@@ -354,7 +355,7 @@ func WriteYAML0600(path string, v any) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temporary YAML %q: %w", tmpPath, err)
 	}
-	if err := os.Rename(tmpPath, path); err != nil {
+	if err := hostfs.Rename(tmpPath, path); err != nil {
 		return fmt.Errorf("rename temporary YAML %q to %q: %w", tmpPath, path, err)
 	}
 	cleanup = false

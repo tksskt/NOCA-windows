@@ -7,6 +7,7 @@ Standard library only, so early start-up code can use it.
 """
 from __future__ import annotations
 
+from collections.abc import Collection
 import errno
 import os
 from pathlib import Path
@@ -117,8 +118,11 @@ def private_descriptor(descriptor: int) -> bool:
     return _private_handle(msvcrt.get_osfhandle(descriptor))
 
 
-def private_directory(path: Path) -> bool:
-    """Report whether path is a real directory that only this user can reach."""
+def private_directory(path: Path, also: Collection[str | None] = ()) -> bool:
+    """Report whether path is a real directory that only this user can reach.
+
+    On Windows, `also` names further identities that may appear in its access list.
+    """
     info = os.lstat(path)
     if not stat.S_ISDIR(info.st_mode) or _redirects(info):
         return False
@@ -130,12 +134,12 @@ def private_directory(path: Path) -> bool:
     if handle in (None, api.invalid_handle):
         return False
     try:
-        return _private_handle(handle)
+        return _private_handle(handle, also)
     finally:
         api.kernel32.CloseHandle(handle)
 
 
-def _private_handle(handle: int) -> bool:
+def _private_handle(handle: int, also: Collection[str | None] = ()) -> bool:
     """Check the owner and access list of a Windows file handle; unknown means no.
 
     Administrators and the system can take over any file, so their usual entries
@@ -152,7 +156,7 @@ def _private_handle(handle: int) -> bool:
         if flags & 0x08 or kind == 1:  # Inherit-only and deny entries grant nothing.
             continue
         # S-1-3-4 is the owner, checked above; Python's 0o700 mkdir uses it.
-        if kind != 0 or sid not in trusted | {"S-1-3-4"}:
+        if kind != 0 or sid not in trusted | {"S-1-3-4", *also}:
             return False
     return True
 

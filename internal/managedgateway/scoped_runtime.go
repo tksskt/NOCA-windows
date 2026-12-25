@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package managedgateway
 
@@ -247,6 +248,15 @@ func (r *BoundRuntime) ManagedGatewayIdentity() (string, string) {
 // SandboxBox returns the host folders of a sandbox that runs as a Windows
 // process, or nil for a container.
 func (r *BoundRuntime) SandboxBox(id string) (*mxcbox.Box, error) { return r.scoped.SandboxBox(id) }
+
+// GatewayRun names the present run of the gateway process. Windows sandboxes are
+// programs of the gateway, so one from another run has ended.
+func (r *BoundRuntime) GatewayRun() string {
+	if !r.UsesMXC() {
+		return ""
+	}
+	return processRun(r.manifest.ProcessID)
+}
 
 // UsesMXC reports whether sandboxes run as Windows processes.
 func (r *BoundRuntime) UsesMXC() bool { return r.manifest.UsesMXC() }

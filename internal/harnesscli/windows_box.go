@@ -67,7 +67,7 @@ func (c *Client) launchInBox(ctx context.Context, box *mxcbox.Box, target, taskI
 			err = waitForPoll(ctx)
 		}
 		if err != nil {
-			err = fmt.Errorf("the sandbox did not start the agent; if the gateway was restarted, create the sandbox again: %w", err)
+			err = fmt.Errorf("the sandbox did not start the agent; if its gateway was restarted, run `noca sandbox restore %s`: %w", target, err)
 			return 0, nil, errors.Join(err, box.FinishLaunch(id))
 		}
 	}

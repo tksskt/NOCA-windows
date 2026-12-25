@@ -17,6 +17,8 @@ var credentialStorageEnabled = credentials.Enabled
 // container gateway listens on them.
 const probeWildcardPort = true
 
+func processRun(int) string { return "" }
+
 func windowsInspector() StateInspector { return nil }
 
 func gatewayProcessEnvironment() []string { return os.Environ() }

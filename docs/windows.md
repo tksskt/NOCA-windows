@@ -1,0 +1,92 @@
+<!--
+SPDX-FileCopyrightText: Copyright (c) 2026 The NOCA Windows port contributors
+SPDX-License-Identifier: Apache-2.0
+-->
+
+# NOCA on Windows without WSL or Docker
+
+This is an unofficial port of [NVIDIA/NOCA](https://github.com/NVIDIA/NOCA). It is
+not made, supported or endorsed by NVIDIA. The Linux and macOS code is still in the
+tree, but this port is tested on Windows only; use the original for other systems.
+
+## Requirements
+
+- Windows 11 on an x64 processor, with support for process containers. It was
+  tested on Windows 11 Pro 26H2, build 26300. No administrator rights are needed.
+- A model endpoint for the router.
+- About 450 MB in `%USERPROFILE%\.noca`. The first `noca gateway start` downloads
+  OpenShell v0.1.13 and Microsoft MXC 1.2.0 and checks both against fixed SHA-256
+  values.
+
+## Install
+
+Unpack the release package and run its installer in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+It checks the files against `SHA256SUMS`, copies them to
+`%LOCALAPPDATA%\Programs\NOCA` and adds that folder to your `PATH`. `SHA256SUMS`
+detects damage, not forgery: compare the SHA-256 of the package itself with a value
+from a source you trust. To update, run `noca router stop`, then the new installer.
+`-Uninstall` removes the program and keeps `%USERPROFILE%\.noca`.
+
+## What is different
+
+| Topic | On Windows |
+|---|---|
+| Sandbox | An AppContainer made by OpenShell with MXC, not a container. There is no image to build. |
+| Agent | `noca-agent-windows-amd64.zip`, next to `noca.exe`. A release accepts only the bundle whose SHA-256 is built into `noca.exe`. |
+| Credentials | Encrypted with DPAPI for your Windows account: `noca credentials configure`. |
+| Router | Every sandbox has its own key, because all of them reach the router from the same address. |
+| `task_command` | Runs Python source code, not Bash. The command can write only to the folder of its task. |
+| Gateway stop | Ends the sandboxes. See below. |
+
+### After the gateway stops
+
+Sandboxes are programs of the gateway, so `noca gateway stop`, signing out and
+restarting Windows end them. `noca gateway start` creates them again with their
+settings, task records and target, and names the last task of each, which you can continue if it was unfinished:
+
+```powershell
+noca gateway start
+noca task start <sandbox> --task-id <task>
+```
+
+Files that agent commands wrote to a task folder are not carried over.
+`noca sandbox restore <sandbox>` repeats the step for one sandbox.
+
+### Not available
+
+- MCP servers, Codex and file uploads in Windows sandboxes. Skills can be added.
+- `multiprocessing`, PowerShell and `cmd` inside `task_command`.
+- Windows on Arm.
+
+A sandbox can read the router's `/health` and `/metrics` without a key, which shows
+model names and usage counts.
+
+## Build a package
+
+You need Go 1.26.12 and an unpacked 64-bit Python 3.12:
+
+```powershell
+python scripts\build_windows_release.py --python C:\path\to\python312 --version 0.1.0 --output dist
+```
+
+The package holds `noca.exe`, the agent bundle, an SPDX list of the contents of each,
+the license texts, the installer and `SHA256SUMS`. Without `--sign-thumbprint`,
+`noca.exe` is unsigned and Windows warns when it starts. The option takes a code
+signing certificate from the current user's certificate store.
+
+For a development build, `go build` leaves out the bundle's SHA-256.
+`noca sandbox create` then prints the value and needs `--skip-image-verification`.
+
+## Licenses
+
+NOCA is under the Apache License 2.0; see [LICENSE](../LICENSE) and
+[NOTICE](../NOTICE). Changed files carry a line that says so, and new files name the
+port's contributors. `git diff --stat 0807956` lists every change from the original.
+The license texts of the parts of `noca.exe` are in
+`noca.exe.licenses.txt`; those of the agent's packages are inside the bundle. The license does
+not cover NVIDIA's names and logos.

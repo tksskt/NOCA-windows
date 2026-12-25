@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package vm
 
@@ -288,7 +289,7 @@ func writeAtomicPrivateFile(path string, data []byte, label string) error {
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("close temp %s: %w", label, err)
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := hostfs.Rename(tmpName, path); err != nil {
 		return fmt.Errorf("replace %s: %w", label, err)
 	}
 	return nil

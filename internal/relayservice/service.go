@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 // Package relayservice installs a per-sandbox host service. The OS owns process
 // restart and termination; registry PIDs are diagnostic, never kill targets.
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 type Service struct {
@@ -194,7 +196,7 @@ func (s Service) writeDefinition(path, content string) error {
 	if err != nil {
 		return err
 	}
-	return os.Rename(file.Name(), path)
+	return hostfs.Rename(file.Name(), path)
 }
 
 func (s Service) activate(ctx context.Context, path string, changed bool) error {

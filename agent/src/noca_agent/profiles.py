@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 """Explicit execution profiles and shared agent-side tools."""
 
@@ -13,6 +14,7 @@ from typing import Literal
 from pydantic_ai import ModelRetry, RunContext
 
 from .clients import ServiceClients, ServiceError
+from .hostfs import WINDOWS
 from .task_command import prepare_workspace, run_local_command, task_workspace
 
 COMMON = """Execute the supplied step within the user's objective and constraints.
@@ -93,9 +95,32 @@ PROFILE_INSTRUCTIONS = {
 }
 
 
+def _for_windows(text: str) -> str:
+    """Describe local commands as they are on Windows: Python only, no shell."""
+    for linux, windows in (
+        ("Local commands run Bash/Python in the existing agent sandbox.",
+         "Local commands run Python source code, not shell commands, in the existing agent sandbox."),
+        ("task's /tmp directory, /dev/null and /dev/shm.", "task's own directory."),
+        ("agent-side Bash/Python computation",
+         "agent-side computation (its command is Python source code, not a shell command)"),
+        ("Commands also allow /dev/null and /dev/shm; metadata changes follow OS permissions. "
+         "For Python multiprocessing use fork or spawn, not forkserver.",
+         "Python multiprocessing is unavailable there."),
+        ("the sandbox /tmp.", "the sandbox."),
+    ):
+        text = text.replace(linux, windows)
+    return text
+
+
+if WINDOWS:
+    INTERACTION_INSTRUCTIONS = _for_windows(INTERACTION_INSTRUCTIONS)
+    PROFILE_INSTRUCTIONS = {name: _for_windows(text) for name, text in PROFILE_INSTRUCTIONS.items()}
+
+
 def profile_instructions(profile: str, scale: int | None = None) -> str:
     if profile == "computer_use" and scale is not None:
-        return _interaction_instructions(scale)
+        text = _interaction_instructions(scale)
+        return _for_windows(text) if WINDOWS else text
     return PROFILE_INSTRUCTIONS[profile]
 
 
@@ -163,6 +188,14 @@ def profile_tools(profile: str, clients: ServiceClients, workspace: Path):
         if not command.strip() or not 0 < timeout <= 3600:
             raise ModelRetry("A command and timeout between 0 and 3600 seconds are required")
         return await run_local_command(workspace, command, timeout)
+
+    if WINDOWS:
+        task_command.__doc__ = """Run Python source code with file writes limited to the task directory.
+
+        The command is a Python program, not a shell command; print what you need.
+        Relative paths start in the task directory. Returns exit code, stdout, stderr
+        and cwd. No nested sandbox is created. Multiprocessing is unavailable.
+        """
 
     async def local_command(command: str, timeout: float = 60) -> dict:
         """Compatibility alias for task_command with the same task write restrictions."""

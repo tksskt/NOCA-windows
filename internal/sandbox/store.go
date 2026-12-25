@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package sandbox
 
@@ -57,6 +58,9 @@ type Record struct {
 	GatewayEndpoint    string                 `yaml:"gateway_endpoint,omitempty"`
 	InstallationID     string                 `yaml:"installation_id,omitempty"`
 	OwnershipLabels    OwnershipLabelSnapshot `yaml:"ownership_labels,omitempty"`
+
+	// GatewayRun is the gateway process that started a Windows sandbox.
+	GatewayRun string `yaml:"gateway_run,omitempty"`
 
 	ImageVerificationSkipped bool `yaml:"image_verification_skipped,omitempty"`
 }

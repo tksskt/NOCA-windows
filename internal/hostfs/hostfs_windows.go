@@ -45,7 +45,35 @@ func Secure(path string, mode fs.FileMode) error {
 	if info.IsDir() {
 		inherit = "OICI"
 	}
-	sd, err := windows.SecurityDescriptorFromString("D:P(A;" + inherit + ";FA;;;" + user.String() + ")")
+	return setAccessList(path, "D:P(A;"+inherit+";FA;;;"+user.String()+")")
+}
+
+// allAppPackages stands for every program that runs in an app container.
+const allAppPackages = "S-1-15-2-1"
+
+// SecureForSandboxes is Secure for a folder of programs that sandboxes run. App
+// containers of this user may read it as well, but not write to it.
+func SecureForSandboxes(path string) error {
+	user, err := currentUser()
+	if err != nil {
+		return err
+	}
+	if isLink(path) {
+		return &fs.PathError{Op: "secure", Path: path, Err: ErrLink}
+	}
+	// Setting the list again would visit thousands of files.
+	if entries, protected, err := accessList(path); err == nil && protected && len(entries) == 2 {
+		first, second := (*windows.SID)(unsafe.Pointer(&entries[0].SidStart)), (*windows.SID)(unsafe.Pointer(&entries[1].SidStart))
+		if first.Equals(user) && second.String() == allAppPackages {
+			return nil
+		}
+	}
+	return setAccessList(path, "D:P(A;OICI;FA;;;"+user.String()+")(A;OICI;0x1200a9;;;"+allAppPackages+")")
+}
+
+// setAccessList replaces the access list and stops inheritance from the parent.
+func setAccessList(path, sddl string) error {
+	sd, err := windows.SecurityDescriptorFromString(sddl)
 	if err != nil {
 		return fmt.Errorf("build access list: %w", err)
 	}

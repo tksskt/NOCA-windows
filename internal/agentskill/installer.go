@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package agentskill
 
@@ -11,6 +12,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 const SkillName = "noca-cli"
@@ -138,7 +141,7 @@ func replaceTarget(tempPath string, target Target) error {
 	if removeErr := os.RemoveAll(target.Path); removeErr != nil {
 		return fmt.Errorf("replace %s skill at %s with %s: remove existing target: %w", target.Agent, target.Path, tempPath, removeErr)
 	}
-	if retryErr := os.Rename(tempPath, target.Path); retryErr != nil {
+	if retryErr := hostfs.Rename(tempPath, target.Path); retryErr != nil {
 		return fmt.Errorf("replace %s skill at %s with %s: %w", target.Agent, target.Path, tempPath, retryErr)
 	}
 	return nil

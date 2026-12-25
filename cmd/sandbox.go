@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package cmd
 
@@ -12,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -54,7 +56,10 @@ var gatewayStartCmd = &cobra.Command{
 	Use:   "start",
 	Short: "Start the OpenShell gateway",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		return runGatewayStart(cmd.Context(), cmd.OutOrStdout())
+		if err := runGatewayStart(cmd.Context(), cmd.OutOrStdout()); err != nil {
+			return err
+		}
+		return restoreSandboxesAfterStart(cmd.Context(), cmd.ErrOrStderr())
 	},
 }
 
@@ -619,6 +624,7 @@ func init() {
 
 	sandboxCmd.AddCommand(sandboxCreateCmd)
 	sandboxCmd.AddCommand(sandboxDestroyCmd)
+	sandboxCmd.AddCommand(sandboxRestoreCmd)
 	sandboxCmd.AddCommand(sandboxEditCmd)
 	sandboxCmd.AddCommand(newSandboxConfigCommand())
 	sandboxCmd.AddCommand(sandboxListCmd)
@@ -710,6 +716,9 @@ func createManagedSandbox(ctx context.Context, output io.Writer, flags sandboxCr
 // agentImageOrBundle makes the path of a Windows agent bundle absolute, so that
 // it cannot be taken for an image name.
 func agentImageOrBundle(value string) string {
+	if value == "" {
+		value = releasedBundle()
+	}
 	if !strings.EqualFold(filepath.Ext(value), ".zip") {
 		return value
 	}
@@ -720,6 +729,19 @@ func agentImageOrBundle(value string) string {
 		return absolute
 	}
 	return value
+}
+
+// releasedBundle finds the agent bundle that a Windows release puts beside noca.exe.
+func releasedBundle() string {
+	program, err := os.Executable()
+	if err != nil || runtime.GOOS != "windows" {
+		return ""
+	}
+	bundle := filepath.Join(filepath.Dir(program), "noca-agent-windows-"+runtime.GOARCH+".zip")
+	if info, err := os.Stat(bundle); err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	return bundle
 }
 
 func renderSandboxCreateResult(ctx context.Context, stdout io.Writer, view sandbox.View) error {

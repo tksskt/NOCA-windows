@@ -140,6 +140,9 @@ func (b *Box) MCPRegistryPath() string { return b.control("mcp-servers.yaml") }
 // RunsDir holds the task state, written by the agent.
 func (b *Box) RunsDir() string { return b.work("runs") }
 
+// PackageDir holds what OpenShell needs to create the sandbox.
+func (b *Box) PackageDir() string { return filepath.Join(b.root, "package") }
+
 func (b *Box) skillsDir() string { return b.control("skills") }
 
 // Create makes the folders of a new sandbox and returns the package directory
@@ -162,7 +165,7 @@ func Create(id, bundleFolder string) (*Box, string, error) {
 	if err != nil {
 		return nil, "", errors.Join(fmt.Errorf("prepare the folders of sandbox %s: %w", id, err), Remove(id))
 	}
-	return box, filepath.Join(box.root, "package"), nil
+	return box, box.PackageDir(), nil
 }
 
 // requireUnused protects the task state of a sandbox whose record was lost.
@@ -180,7 +183,7 @@ func requireUnused(id string) error {
 }
 
 func (b *Box) initialize() error {
-	for _, dir := range []string{b.control("launch"), b.skillsDir(), b.work(), filepath.Join(b.root, "package")} {
+	for _, dir := range []string{b.control("launch"), b.skillsDir(), b.work(), b.PackageDir()} {
 		if err := hostfs.MkdirAll(dir); err != nil {
 			return err
 		}
@@ -225,15 +228,16 @@ func (b *Box) initialize() error {
 		"NOCA_NO_PROXY=" + inferenceendpoint.Host,
 		"HOME=" + b.work(), "USERPROFILE=" + b.work(),
 		"NOCA_SKILLS_DIR=" + b.skillsDir(),
+		"NOCA_TASK_FILES=" + b.work("files"),
 		"PYTHONUTF8=1",
 	}, "\n") + "\n"
 	for path, data := range map[string][]byte{
 		b.ConfigPath():      []byte(settings),
 		b.MCPRegistryPath(): []byte("servers: {}\n"),
-		filepath.Join(b.root, "package", "policy.yaml"):              policy,
-		filepath.Join(b.root, "package", sandboxpkg.SandboxEnvFile):  []byte(environment),
-		filepath.Join(b.root, "package", openshell.DriverConfigFile): driver,
-		filepath.Join(b.root, recordFile):                            record,
+		filepath.Join(b.PackageDir(), "policy.yaml"):              policy,
+		filepath.Join(b.PackageDir(), sandboxpkg.SandboxEnvFile):  []byte(environment),
+		filepath.Join(b.PackageDir(), openshell.DriverConfigFile): driver,
+		filepath.Join(b.root, recordFile):                         record,
 	} {
 		if err := writeFile(path, data); err != nil {
 			return err
@@ -388,6 +392,19 @@ func (b *Box) LaunchStatusCommand(id string) []string {
 	return []string{b.Python(), "-m", "noca_agent.windows_host", "--work", b.work(), "--status", id}
 }
 
+// PingCommand succeeds when the sandbox can run programs.
+func (b *Box) PingCommand() []string { return []string{b.Python(), "-I", "-c", "pass"} }
+
+// ClearLaunches drops every start request, so that a sandbox that is started
+// again does not repeat a request that its earlier run had already handled.
+func (b *Box) ClearLaunches() error {
+	entries, err := os.ReadDir(b.control("launch"))
+	for _, entry := range entries {
+		err = errors.Join(err, os.Remove(b.control("launch", entry.Name())))
+	}
+	return err
+}
+
 // RequestLaunch asks the resident process of the sandbox to start the agent.
 // Windows ends everything that a sandbox exec started when that exec returns, so
 // tasks must be children of the resident process.
@@ -458,5 +475,5 @@ func writeFile(path string, data []byte) error {
 		return err
 	}
 	// A reader in the sandbox can block the replacement for a moment.
-	return retry(func() error { return os.Rename(file.Name(), path) })
+	return hostfs.Rename(file.Name(), path)
 }

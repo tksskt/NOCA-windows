@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 """Typed planning proposals; activation and task lifecycle belong to the orchestrator."""
 
@@ -22,6 +23,7 @@ from pydantic_ai.models import Model
 
 from .audit import AuditHooks, ModelRetryPolicy
 from .config import ConfigurationError, Settings
+from .hostfs import WINDOWS
 from .mcp import server_summary
 from .executor import Profile, configured_model, output_truncated
 from .skill_library import MAX_ASSIGNED, check_assignment, load_library
@@ -337,6 +339,10 @@ empty when none fits. Assigned skills are given to the step's executor in full.
 Follow a planning skill's planning_notes when choosing how to split work. Skills are
 know-how, not requirements: do not add steps or requirements because a skill exists.
 """
+if WINDOWS:
+    INSTRUCTIONS = INSTRUCTIONS.replace(
+        "Bash/Python in the existing", "Python source code (not shell commands) in the existing").replace(
+        "its task directory, /dev/null and /dev/shm;", "its task directory;")
 
 
 PLAN_CORRECTIONS = {

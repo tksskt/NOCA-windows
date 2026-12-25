@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package credentials
 
@@ -44,7 +45,7 @@ func (s *Store) ProtectFile(ctx context.Context, path, family, resource string) 
 		return ErrDenied
 	}
 	defer func() { _ = os.Remove(temporary) }()
-	if err := os.Rename(temporary, path); err != nil {
+	if err := hostfs.Rename(temporary, path); err != nil {
 		return ErrDenied
 	}
 	return hostfs.SyncDir(dir)
