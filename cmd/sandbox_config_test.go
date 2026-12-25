@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/router"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
@@ -78,7 +79,7 @@ func modelConfigRunner(t *testing.T, stored *string) func([]string) (openshell.R
 
 func TestSandboxConfigSetViewReset(t *testing.T) {
 	runtime, file := setupModelConfig(t)
-	stored := "[models.default]\nmodel='noca/general'\nbase_url='http://host.openshell.internal:8090/v1'\n"
+	stored := "[models.default]\nmodel='noca/general'\nbase_url='http://" + inferenceendpoint.Host + ":8090/v1'\n"
 	runtime.runFn = modelConfigRunner(t, &stored)
 	if _, err := runModelConfig(t, "set", "desktop", "--file", file); err != nil {
 		t.Fatal(err)

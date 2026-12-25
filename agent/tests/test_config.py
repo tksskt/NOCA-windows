@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from noca_agent.compatibility import ROUTER_URL
 from noca_agent.config import ConfigurationError, load_settings
 
 
@@ -75,7 +76,7 @@ class ConfigurationTests(unittest.TestCase):
         self.assertIsNone(settings.model_for("planner").api_key)
 
     def test_sandbox_overrides_follow_only_the_bound_upstream_and_role(self):
-        router = "http://host.openshell.internal:8090/v1"
+        router = ROUTER_URL
         upstream = "local:qwen/qwen3.6-35b-a3b"
         header = (f'sandbox_model_overrides = {{default = {{profile_model="{upstream}", '
                   'coordinate_scale="pixels", flat_actions=false, repair_json_arguments=false}}\n')
@@ -105,7 +106,7 @@ class ConfigurationTests(unittest.TestCase):
                 self.assertEqual(current.model_settings()["default"]["inactive_overrides_for"], upstream)
 
     def test_sandbox_profiles_follow_the_effective_model_and_endpoint(self):
-        router = "http://host.openshell.internal:8090/v1"
+        router = ROUTER_URL
         qwen = "local:qwen/qwen3.6-35b-a3b"
         cloud = "anthropic:claude-opus-5-5"
         self.config.write_text(

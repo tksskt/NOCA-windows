@@ -17,7 +17,7 @@ from pydantic_ai.tools import ToolDefinition
 
 from noca_agent.audit import AuditHooks
 from noca_agent.clients import ServiceClients
-from noca_agent.compatibility import ModelCompatibility, compatibility
+from noca_agent.compatibility import ROUTER_URL, ModelCompatibility, compatibility
 from noca_agent.config import ROLES, ModelSettings, Settings, load_settings
 from noca_agent.executor import Observation, configured_model, execute_step
 from noca_agent.interaction_models import RefTarget
@@ -111,7 +111,7 @@ class CompatibilityTests(unittest.IsolatedAsyncioTestCase):
         for profile in ("anthropic:claude-opus-5-5", "openai:gpt-6-luna", "local:opaque",
                         "unknown:lab/GLM-5.3-Flash"):
             model = ModelSettings(model="lab/GLM-5.3-Flash", profile_model=profile,
-                                  base_url="http://host.openshell.internal:8090/v1")
+                                  base_url=ROUTER_URL)
             self.assertEqual(compatibility(model), ModelCompatibility())
         for name in ("Qwen3.8_flash_next", "Qwen-3.8VL", "Qwen3-8_flash-next"):
             direct = ModelSettings(model=name, base_url="http://localhost:8000/v1")
@@ -320,7 +320,7 @@ class CompatibilityTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(actions["maxItems"], 20)
 
     async def test_managed_hub_uses_upstream_identity_and_respects_overrides(self):
-        model = ModelSettings(model="noca/general", base_url="http://host.openshell.internal:8090/v1",
+        model = ModelSettings(model="noca/general", base_url=ROUTER_URL,
                               profile_model="nvidia:nvidia/nvidia/nemotron-3.5-super-vl")
         for override, choice in ((None, "auto"), (True, "required"), (False, "auto")):
             model.force_tool_calls = override

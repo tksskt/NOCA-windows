@@ -68,7 +68,7 @@ const (
 )
 
 // defaultPublicURL derives the public URL that OpenShell should use to reach
-// the loopback-only router. The container runtime must forward
+// the loopback-only router. A container runtime must forward
 // host.openshell.internal to the host loopback on the fixed port 8090.
 func defaultPublicURL(_ string) string { return inferenceendpoint.BaseURL }
 

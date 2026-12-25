@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 	"github.com/NVIDIA/NOCA/internal/managedgateway"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/router"
@@ -237,7 +238,7 @@ func TestNewSupervisorKeepsRouterAvailableWhenManagedGatewayIsMissing(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.PublicURL = "http://host.openshell.internal:8090/v1"
+	cfg.PublicURL = "http://" + inferenceendpoint.Host + ":8090/v1"
 	if err := router.SaveConfig(cfgPath, cfg); err != nil {
 		t.Fatal(err)
 	}

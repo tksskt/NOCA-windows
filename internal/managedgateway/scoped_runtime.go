@@ -10,6 +10,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 )
 
@@ -34,6 +35,7 @@ type ScopedRuntime struct {
 	name      string
 	endpoint  string
 	workspace string
+	mxc       bool
 }
 
 func NewScopedRuntime(base ScopedCommandRunner, manifest Manifest, workspace string) (*ScopedRuntime, error) {
@@ -45,7 +47,16 @@ func NewScopedRuntime(base ScopedCommandRunner, manifest Manifest, workspace str
 	if name == "" || endpoint == "" {
 		return nil, errors.New("managed gateway identity is incomplete")
 	}
-	return &ScopedRuntime{base: base, name: name, endpoint: endpoint, workspace: defaultWorkspace(workspace)}, nil
+	return &ScopedRuntime{base: base, name: name, endpoint: endpoint, workspace: defaultWorkspace(workspace), mxc: manifest.UsesMXC()}, nil
+}
+
+// SandboxBox returns the host folders of a sandbox that runs as a Windows
+// process, or nil for a container.
+func (r *ScopedRuntime) SandboxBox(id string) (*mxcbox.Box, error) {
+	if !r.mxc {
+		return nil, nil
+	}
+	return mxcbox.Open(id)
 }
 
 func (r *ScopedRuntime) ManagedGatewayIdentity() (string, string) {
@@ -233,6 +244,13 @@ func (r *BoundRuntime) ManagedGatewayIdentity() (string, string) {
 	return r.scoped.ManagedGatewayIdentity()
 }
 
+// SandboxBox returns the host folders of a sandbox that runs as a Windows
+// process, or nil for a container.
+func (r *BoundRuntime) SandboxBox(id string) (*mxcbox.Box, error) { return r.scoped.SandboxBox(id) }
+
+// UsesMXC reports whether sandboxes run as Windows processes.
+func (r *BoundRuntime) UsesMXC() bool { return r.manifest.UsesMXC() }
+
 func (r *BoundRuntime) ForWorkspace(workspace string) (*ScopedRuntime, error) {
 	return NewScopedRuntime(r.base, r.manifest, workspace)
 }
@@ -275,7 +293,9 @@ func (r *BoundRuntime) CreateSandboxOwnedWithEnv(ctx context.Context, id, packag
 	for key, value := range env {
 		buildEnv[key] = value
 	}
-	buildEnv["DOCKER_HOST"] = r.manifest.DockerHost
+	if r.manifest.DockerHost != "" {
+		buildEnv["DOCKER_HOST"] = r.manifest.DockerHost
+	}
 	return r.base.CreateSandboxOwnedAtGatewayWithEnv(ctx, name, endpoint, workspace, id, packagePath, buildEnv, labels)
 }
 

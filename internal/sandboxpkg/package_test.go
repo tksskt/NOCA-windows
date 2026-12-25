@@ -17,6 +17,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
@@ -109,7 +110,8 @@ func testPackageRuntimeConfiguration(t *testing.T, runtime string) {
 	}
 	if runtime == RuntimeCodex {
 		asset, err := embeddedAssets.ReadFile("assets/config.toml")
-		if err != nil || strings.TrimSpace(files["config.toml"]) != strings.TrimSpace(string(asset)) {
+		want := strings.ReplaceAll(string(asset), "host.openshell.internal", inferenceendpoint.Host)
+		if err != nil || strings.TrimSpace(files["config.toml"]) != strings.TrimSpace(want) {
 			t.Fatalf("Codex harness configuration differs from asset: %v", err)
 		}
 	}
@@ -137,7 +139,7 @@ func TestExplicitCodexDigestRetainsProviderConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(files["config.toml"], "http://host.openshell.internal:8090/v1") || !strings.Contains(files["config.toml"], `api_key = "dummy"`) {
+	if !strings.Contains(files["config.toml"], "http://"+inferenceendpoint.Host+":8090/v1") || !strings.Contains(files["config.toml"], `api_key = "dummy"`) {
 		t.Fatal("explicit Codex image lost its inference configuration")
 	}
 	if !strings.Contains(files["config.toml"], "[models.default]") || !strings.Contains(files["Dockerfile"], "mkdir -p /app/.codex-home") {
@@ -371,7 +373,7 @@ func TestEmbeddedConfigDefaultsParserThroughRouter(t *testing.T) {
 		"[parser]",
 		"enabled = false",
 		`model = "noca/parser"`,
-		`base_url = "http://host.openshell.internal:8090/v1/completions"`,
+		`base_url = "http://` + inferenceendpoint.Host + `:8090/v1/completions"`,
 		`api_key = "dummy"`,
 	} {
 		if !strings.Contains(configToml, want) {

@@ -36,6 +36,7 @@ type Proxy struct {
 	pendingCredentialError error
 	credentialMu           sync.Mutex
 	pendingConfig          *Config
+	requireCallers         bool
 }
 
 // NewProxy creates a Proxy with the given initial config.
@@ -119,6 +120,12 @@ func (p *Proxy) retryCredentialSnapshot(ctx context.Context, pending *Config) {
 
 // ServeHTTP dispatches to health, parser, or inference handlers.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if p.requireCallers && strings.HasPrefix(r.URL.Path, "/v1/") {
+		if err := authorizeCaller(r.Header.Get("Authorization")); err != nil {
+			writeError(w, http.StatusUnauthorized, "unauthorized", err.Error())
+			return
+		}
+	}
 	p.retryPendingCredentials(r.Context())
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/health":

@@ -4,7 +4,6 @@
 package router
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"strconv"
@@ -13,9 +12,9 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
-)
 
-var procGetExtendedTCPTable = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("GetExtendedTcpTable")
+	"github.com/NVIDIA/NOCA/internal/winproc"
+)
 
 // Keep the daemon alive when the launching console closes. It gets no console,
 // so console control events cannot reach it either.
@@ -122,44 +121,9 @@ func listenerPID(port string) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("parse router port: %w", err)
 	}
-	// Row sizes and offsets of MIB_TCPROW_OWNER_PID and MIB_TCP6ROW_OWNER_PID.
-	pids, err := tablePIDs(windows.AF_INET, 24, 8, 20, uint16(number))
+	pids, err := winproc.ListenerPIDs(uint16(number))
 	if err != nil {
 		return 0, err
 	}
-	pids6, err := tablePIDs(windows.AF_INET6, 56, 20, 52, uint16(number))
-	if err != nil {
-		return 0, err
-	}
-	return singleListener(port, append(pids, pids6...))
-}
-
-func tablePIDs(family, rowSize, portOffset, pidOffset uint32, port uint16) ([]int, error) {
-	const ownerPIDListener = 3 // TCP_TABLE_OWNER_PID_LISTENER
-	size := uint32(16 * 1024)
-	for range 5 { // The table can grow between two calls.
-		buffer := make([]byte, size)
-		code, _, _ := procGetExtendedTCPTable.Call(uintptr(unsafe.Pointer(&buffer[0])), uintptr(unsafe.Pointer(&size)),
-			0, uintptr(family), ownerPIDListener, 0)
-		if windows.Errno(code) == windows.ERROR_INSUFFICIENT_BUFFER {
-			continue
-		}
-		if code != 0 {
-			return nil, fmt.Errorf("read TCP listener table: %w", windows.Errno(code))
-		}
-		count := binary.LittleEndian.Uint32(buffer)
-		if uint64(4)+uint64(count)*uint64(rowSize) > uint64(len(buffer)) {
-			return nil, errors.New("read TCP listener table: truncated result")
-		}
-		pids := []int{}
-		for i := range count {
-			row := buffer[4+i*rowSize:]
-			// The port is stored in network byte order in the first two bytes.
-			if binary.BigEndian.Uint16(row[portOffset:]) == port {
-				pids = append(pids, int(binary.LittleEndian.Uint32(row[pidOffset:])))
-			}
-		}
-		return pids, nil
-	}
-	return nil, errors.New("read TCP listener table: size kept changing")
+	return singleListener(port, pids)
 }

@@ -104,6 +104,9 @@ func TestListenerPIDFindsBothAddressFamilies(t *testing.T) {
 }
 
 func TestSpawnRefusesPortSharedWithWildcardListener(t *testing.T) {
+	if os.Getenv("NOCA_TEST_WILDCARD_LISTENER") == "" {
+		t.Skip("set NOCA_TEST_WILDCARD_LISTENER=1 to listen on every address; Windows Firewall then adds a rule for the test program")
+	}
 	listener, err := net.Listen("tcp4", "0.0.0.0:0")
 	if err != nil {
 		t.Fatal(err)

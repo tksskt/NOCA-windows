@@ -22,6 +22,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/NVIDIA/NOCA/internal/hostfs"
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
 	"github.com/NVIDIA/NOCA/internal/tui"
@@ -124,6 +125,12 @@ func (g *sandboxRegistryPathGate) release() {
 
 type PackageManager interface {
 	EnsureExtracted(sandboxpkg.PackageConfig) (sandboxpkg.ExtractedPackage, error)
+}
+
+// sandboxPreparer is implemented by packages that need host folders for each
+// sandbox. forgetSandbox removes them.
+type sandboxPreparer interface {
+	PrepareSandbox(id string, pkg sandboxpkg.ExtractedPackage) (string, error)
 }
 
 type RegistryPreparer interface {
@@ -538,7 +545,7 @@ func (m *Manager) handleMissingRecoverySandbox(expected Record, result openshell
 	if !isMissingSandbox(getErr, result) {
 		return fmt.Errorf("automatic cleanup could not verify sandbox %q; creation recovery record retained: %w", expected.ID, getErr)
 	}
-	if err := m.Store.deleteSandboxGeneration(expected); err != nil {
+	if err := m.forgetSandbox(expected); err != nil {
 		return fmt.Errorf("created sandbox is absent but remove creation recovery record: %w", err)
 	}
 	return nil
@@ -562,7 +569,7 @@ func (m *Manager) validateRecoveryIdentity(recovery sandboxCreationRecovery, ide
 }
 
 func (m *Manager) removeForeignRecoveryRecord(expected Record) error {
-	removeErr := m.Store.deleteSandboxGeneration(expected)
+	removeErr := m.forgetSandbox(expected)
 	foreignErr := fmt.Errorf("automatic cleanup did not delete same-name sandbox %q because its ownership labels did not match; creation recovery record removed", expected.ID)
 	if removeErr != nil {
 		return errors.Join(foreignErr, fmt.Errorf("remove creation recovery record: %w", removeErr))
@@ -590,10 +597,19 @@ func (m *Manager) deleteRecoveredSandbox(ctx context.Context, expected Record) e
 	if err := openshell.WaitSandboxDeletion(ctx, m.Runtime, result, expected.ID, "--workspace", expected.Workspace); err != nil {
 		return err
 	}
-	if err := m.Store.deleteSandboxGeneration(expected); err != nil {
+	if err := m.forgetSandbox(expected); err != nil {
 		return fmt.Errorf("sandbox %q was removed but remove creation recovery record: %w", expected.ID, err)
 	}
 	return nil
+}
+
+// forgetSandbox removes what the host kept for a failed creation. The record goes
+// last, so that a failure can be repeated with sandbox destroy.
+func (m *Manager) forgetSandbox(expected Record) error {
+	if err := mxcbox.Remove(expected.ID); err != nil {
+		return err
+	}
+	return m.Store.deleteSandboxGeneration(expected)
 }
 
 func baseImageForCreateOptions(opts CreateOptions) string {
@@ -753,6 +769,9 @@ func (m *Manager) Destroy(ctx context.Context, id string) error {
 	}
 
 	if err := openshell.WaitSandboxDeletion(ctx, runtime, result, id); err != nil {
+		return err
+	}
+	if err := mxcbox.Remove(id); err != nil {
 		return err
 	}
 	return m.Store.DeleteSandbox(id)

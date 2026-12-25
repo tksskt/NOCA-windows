@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -23,6 +24,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/harnesscli"
 	"github.com/NVIDIA/NOCA/internal/logview"
 	"github.com/NVIDIA/NOCA/internal/managedgateway"
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
@@ -316,6 +318,9 @@ func sandboxBaseImageTag(record sandbox.Record) string {
 
 func imageTag(image string) string {
 	image = strings.TrimSpace(image)
+	if strings.EqualFold(filepath.Ext(image), ".zip") {
+		return filepath.Base(image) // A Windows agent bundle.
+	}
 	lastSlash := strings.LastIndex(image, "/")
 	lastColon := strings.LastIndex(image, ":")
 	if lastColon > lastSlash {
@@ -495,8 +500,12 @@ func buildSandboxManager(stdout io.Writer) (*sandbox.Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	packages := sandboxpkg.NewManager()
-	packages.Stdout = stdout
+	embedded := sandboxpkg.NewManager()
+	embedded.Stdout = stdout
+	var packages sandbox.PackageManager = embedded
+	if runtime.UsesMXC() {
+		packages = mxcbox.Packages{}
+	}
 	manager := sandbox.NewManager(
 		sandbox.NewStore(config.SandboxesPath()),
 		runtime,
@@ -594,7 +603,7 @@ func init() {
 	sandboxCreateCmd.Flags().String("byovm", "", "SSH target for Bring Your Own VM mode (user@host)")
 	sandboxCreateCmd.Flags().Bool("codex", false, "Use the Codex sandbox image")
 	sandboxCreateCmd.Flags().String("base-tag", "", "Agent image tag; defaults to latest")
-	sandboxCreateCmd.Flags().String("agent-image", "", "NOCA agent image repository or full tag/digest reference")
+	sandboxCreateCmd.Flags().String("agent-image", "", "NOCA agent image repository or full tag/digest reference; on Windows, the path of an agent bundle (.zip)")
 	sandboxCreateCmd.Flags().String("pull-policy", "", "Sandbox image pull policy: always, missing, or never (default: always for latest, missing for versioned tags)")
 	sandboxCreateCmd.Flags().Bool("skip-image-verification", false, "Skip agent image signature verification for this creation (allows unsigned development images)")
 	sandboxCreateCmd.Flags().Bool("lite", false, "Create a Lite sandbox for direct service requests (task view, send and session)")
@@ -684,7 +693,7 @@ func createManagedSandbox(ctx context.Context, output io.Writer, flags sandboxCr
 		}
 		view, err = manager.CreateManaged(ctx, sandbox.CreateOptions{
 			Name:       strings.TrimSpace(flags.name),
-			AgentImage: strings.TrimSpace(flags.agentImage),
+			AgentImage: agentImageOrBundle(strings.TrimSpace(flags.agentImage)),
 			Codex:      flags.codex, BaseTag: strings.TrimSpace(flags.baseTag), PullPolicy: pullPolicy,
 			AWS: aws, Lite: flags.lite, Parser: flags.parser,
 
@@ -696,6 +705,21 @@ func createManagedSandbox(ctx context.Context, output io.Writer, flags sandboxCr
 		return err
 	})
 	return view, err
+}
+
+// agentImageOrBundle makes the path of a Windows agent bundle absolute, so that
+// it cannot be taken for an image name.
+func agentImageOrBundle(value string) string {
+	if !strings.EqualFold(filepath.Ext(value), ".zip") {
+		return value
+	}
+	if info, err := os.Stat(value); err != nil || !info.Mode().IsRegular() {
+		return value
+	}
+	if absolute, err := filepath.Abs(value); err == nil {
+		return absolute
+	}
+	return value
 }
 
 func renderSandboxCreateResult(ctx context.Context, stdout io.Writer, view sandbox.View) error {

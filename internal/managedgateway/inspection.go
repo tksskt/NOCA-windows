@@ -788,5 +788,10 @@ func defaultStateInspector(run CommandRunner, goos string) StateInspector {
 	if goos == "" {
 		goos = runtime.GOOS
 	}
+	if goos == "windows" {
+		if inspector := windowsInspector(); inspector != nil {
+			return inspector
+		}
+	}
 	return systemStateInspector{run: run, goos: goos}
 }

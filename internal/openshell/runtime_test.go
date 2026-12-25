@@ -46,7 +46,7 @@ func TestCurrentCompatibilityIsFixedRelease(t *testing.T) {
 }
 
 func TestFixedReleaseUsesComponentChecksumManifests(t *testing.T) {
-	compat, err := CurrentCompatibility()
+	compat, err := loadCompatibility()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +546,7 @@ func TestSandboxEnvArgsReadsPackageEnvironment(t *testing.T) {
 }
 
 func TestEmbeddedSupervisorPinMatchesRuntime(t *testing.T) {
-	compatibility, err := CurrentCompatibility()
+	compatibility, err := loadCompatibility()
 	if err != nil {
 		t.Fatal(err)
 	}

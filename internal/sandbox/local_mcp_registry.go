@@ -12,6 +12,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/localmcp"
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 )
 
@@ -58,6 +59,14 @@ func (m *Manager) syncLocalMCPUnlocked(ctx context.Context, sandboxID string) er
 	_, err = localmcp.NetworkEndpoints(registry)
 	if err != nil {
 		return fmt.Errorf("validate local MCP registry: %w", err)
+	}
+	if box, err := mxcbox.For(m.Runtime, sandboxID); err != nil {
+		return err
+	} else if box != nil {
+		if len(registry.Servers) > 0 {
+			return fmt.Errorf("MCP servers are not available in Windows sandboxes yet; the agent runs without them")
+		}
+		return nil
 	}
 	registry = localmcp.SandboxRegistry(registry)
 	endpoints, err := localmcp.NetworkEndpoints(registry)

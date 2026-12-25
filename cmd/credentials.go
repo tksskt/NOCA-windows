@@ -88,6 +88,9 @@ func prepareGatewayCredentials(ctx context.Context, store *credentials.Store, pa
 	if yaml.Unmarshal(raw, &manifest) != nil {
 		return credentials.ErrCorrupt
 	}
+	if manifest.UsesMXC() {
+		return nil // This gateway keeps its keys in files that only this user can open.
+	}
 	expected := filepath.Join(store.Root, "openshell", "gateway")
 	if filepath.Clean(manifest.TLSDir) != filepath.Join(expected, "tls") || filepath.Clean(manifest.JWTDir) != filepath.Join(expected, "jwt") {
 		return credentials.ErrDenied

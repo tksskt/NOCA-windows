@@ -267,7 +267,15 @@ func (c *managedSandboxCreation) saveCreationIntent() error {
 
 func (c *managedSandboxCreation) createAndValidate(ctx context.Context) error {
 	labels := map[string]string{ManagedByLabel: ManagedByValue, InstallationLabel: c.record.InstallationID}
-	result, createErr := c.manager.createOwnedSandbox(ctx, c.id, c.pkg.Path, c.registrySession.Env(), labels)
+	packagePath := c.pkg.Path
+	if preparer, ok := c.manager.Packages.(sandboxPreparer); ok {
+		prepared, err := preparer.PrepareSandbox(c.id, c.pkg)
+		if err != nil {
+			return err
+		}
+		packagePath = prepared
+	}
+	result, createErr := c.manager.createOwnedSandbox(ctx, c.id, packagePath, c.registrySession.Env(), labels)
 	c.result = result
 	c.recovery.createSucceeded = createErr == nil
 	identity, structured := parseCreatedSandbox(result.Stdout)

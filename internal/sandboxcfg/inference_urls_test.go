@@ -6,23 +6,25 @@ package sandboxcfg
 import (
 	"strings"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 )
 
 func TestRepairManagedURLsPreservesDirectEndpointsAndFormatting(t *testing.T) {
 	input := `# keep comment
-models.default = { model = "noca/general", base_url = 'https://host.openshell.internal:1234/wrong' }
+models.default = { model = "noca/general", base_url = 'https://` + inferenceendpoint.Host + `:1234/wrong' }
 [models.direct]
 base_url = "https://api.example.com/v1"
 [parser]
-base_url = "http://host.openshell.internal:1234/v1"
+base_url = "http://` + inferenceendpoint.Host + `:1234/v1"
 [unrelated]
-base_url = "http://host.openshell.internal:4567/other"
+base_url = "http://` + inferenceendpoint.Host + `:4567/other"
 [model_providers.noca_proxy]
-base_url = "http://host.openshell.internal:1234/v1"
+base_url = "http://` + inferenceendpoint.Host + `:1234/v1"
 `
-	want := strings.Replace(input, "'https://host.openshell.internal:1234/wrong'", `"http://host.openshell.internal:8090/v1"`, 1)
-	want = strings.Replace(want, `"http://host.openshell.internal:1234/v1"`, `"http://host.openshell.internal:8090/v1/completions"`, 1)
-	want = strings.Replace(want, `"http://host.openshell.internal:1234/v1"`, `"http://host.openshell.internal:8090/v1"`, 1)
+	want := strings.Replace(input, "'https://"+inferenceendpoint.Host+":1234/wrong'", `"http://`+inferenceendpoint.Host+`:8090/v1"`, 1)
+	want = strings.Replace(want, `"http://`+inferenceendpoint.Host+`:1234/v1"`, `"http://`+inferenceendpoint.Host+`:8090/v1/completions"`, 1)
+	want = strings.Replace(want, `"http://`+inferenceendpoint.Host+`:1234/v1"`, `"http://`+inferenceendpoint.Host+`:8090/v1"`, 1)
 	got, err := RewriteManagedInferenceURLs([]byte(input))
 	if err != nil || string(got) != want {
 		t.Fatalf("repair = %s, %v; want %s", got, err, want)

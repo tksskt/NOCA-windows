@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,6 +27,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/credentials"
 	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/router"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
@@ -605,6 +607,11 @@ var routerProbeCmd = &cobra.Command{
 			"-H", "X-Model-Id: " + router.ProbeModelID,
 			"-d", `{"model":"` + router.ProbeModelID + `","messages":[{"role":"user","content":"ping"}],"max_tokens":5}`,
 		}
+		if box, err := mxcbox.For(rt, sandboxID); err != nil {
+			return err
+		} else if box != nil {
+			probeArgs = append(probeArgs[:slices.Index(probeArgs, "--")+1], box.RouterProbeCommand(router.ProbeModelID)...)
+		}
 		probeCtx := cmd.Context()
 		if probeCtx == nil {
 			probeCtx = context.Background()
@@ -686,6 +693,9 @@ func runRouterServer(ctx context.Context, cfgPath string) error {
 	}
 
 	proxy := router.NewProxy(cfg)
+	if router.CallersNeedKeys {
+		proxy.RequireCallers()
+	}
 
 	// Start config watcher in background.
 	watcher := &router.ConfigWatcher{

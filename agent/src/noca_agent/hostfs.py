@@ -19,6 +19,18 @@ _NAME_SURROGATE = 0x20000000
 _RESERVED = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
 
 
+def apply_direct_hosts() -> None:
+    """Reach the model router without the proxy of a Windows sandbox.
+
+    The proxy refuses loopback addresses, and the sandbox starts every process
+    with an empty NO_PROXY. NOCA_NO_PROXY comes from the host when it creates the
+    sandbox; it lifts no restriction, because loopback is open there anyway.
+    """
+    hosts = os.environ.get("NOCA_NO_PROXY")
+    if WINDOWS and hosts:
+        os.environ["NO_PROXY"] = hosts
+
+
 def reserved_name(name: str) -> bool:
     """Report names that Windows maps to a device or silently rewrites."""
     stem = name.split(".", 1)[0].rstrip(" ").upper()

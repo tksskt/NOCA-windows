@@ -227,8 +227,11 @@ func (m *Manager) PreflightNew(ctx context.Context, port int) error {
 }
 
 func (m *Manager) platformServiceManager() string {
-	if m.GOOS == "darwin" {
+	switch m.GOOS {
+	case "darwin":
 		return "launchd"
+	case "windows":
+		return standaloneManager
 	}
 	return systemdUserManager
 }
@@ -243,7 +246,7 @@ func (m *Manager) reconcileExclusive(ctx context.Context, v *Manifest) error {
 }
 
 func serviceInspectionManager(v Manifest) string {
-	if v.ServiceManager == "standalone" {
+	if v.ServiceManager == standaloneManager && !v.UsesMXC() {
 		return systemdUserManager
 	}
 	return v.ServiceManager
@@ -255,7 +258,9 @@ func (m *Manager) observedCurrentService(ctx context.Context, v Manifest) (Servi
 			return ServiceState{}, false, nil
 		}
 		if err := m.validateStandaloneProcess(v.ProcessID, v, v.DatabasePath); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
+			// Windows reuses process IDs quickly, for example after a restart of the
+			// PC. The caller has checked that nothing else uses the database.
+			if errors.Is(err, os.ErrNotExist) || (v.UsesMXC() && errors.Is(err, errNotGatewayProcess)) {
 				return ServiceState{}, false, nil
 			}
 			return ServiceState{}, false, err
@@ -367,13 +372,15 @@ func verifyOwnedPIDSet(pids map[int]struct{}, verifiedByPID map[int]ServiceState
 	return nil
 }
 
+var errNotGatewayProcess = errors.New("standalone gateway process UID or executable does not match the manifest")
+
 func (m *Manager) validateStandaloneProcess(pid int, v Manifest, databasePath string) error {
 	process, err := m.ProcessInspector.Process(pid)
 	if err != nil {
 		return err
 	}
 	if process.UID != m.UID || !sameExecutable(process.Executable, v.GatewayBinary) {
-		return errors.New("standalone gateway process UID or executable does not match the manifest")
+		return errNotGatewayProcess
 	}
 	for key, value := range expectedServiceEnvironment(v, databasePath) {
 		if process.Environment[key] != value {
@@ -443,13 +450,14 @@ func mustCanonicalGatewayRoot() string {
 }
 
 func expectedServiceEnvironment(v Manifest, databasePath string) map[string]string {
-	return map[string]string{
-		"DOCKER_HOST":              v.DockerHost,
-		"OPENSHELL_GATEWAY_CONFIG": v.ConfigPath,
-		"OPENSHELL_BIND_ADDRESS":   wildcardIPv4Address,
-		"OPENSHELL_SERVER_PORT":    strconv.Itoa(v.Port),
-		"OPENSHELL_DB_URL":         "sqlite:" + databasePath,
+	v.DatabasePath = databasePath
+	environment := map[string]string{}
+	for _, entry := range gatewayEnvironment(v) {
+		if entry[0] != "OPENSHELL_REPLICA_ID" {
+			environment[entry[0]] = entry[1]
+		}
 	}
+	return environment
 }
 
 func sameExecutable(observed, expected string) bool {

@@ -19,6 +19,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/credentials"
 	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/managedgateway"
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 )
@@ -368,9 +369,16 @@ func enrichGatewayView(ctx context.Context, v *gatewayStatusView, reg gatewayReg
 	}
 
 	v.Status = "stopped"
-	if v.Lifecycle == managedgateway.LifecycleStopped && strings.Contains(strings.ToLower(v.Diagnostic), "connection refused") {
+	if v.Lifecycle == managedgateway.LifecycleStopped && connectionRefused(v.Diagnostic) {
 		v.Diagnostic = ""
 	}
+}
+
+// connectionRefused recognizes a gateway that does not listen. Windows reports
+// the number of the error with a translated text.
+func connectionRefused(diagnostic string) bool {
+	text := strings.ToLower(strings.Join(strings.Fields(diagnostic), " "))
+	return strings.Contains(text, "connection refused") || strings.Contains(text, "os error 10061")
 }
 
 func appendGatewayDiagnostic(v *gatewayStatusView, diagnostic string) {
@@ -772,6 +780,9 @@ func deleteAllLiveSandboxes(ctx context.Context, rt gatewayCommandRunner, reg ga
 			return err
 		}
 		if len(items) == 0 {
+			if err := mxcbox.RemoveAll(); err != nil {
+				return err
+			}
 			return store.SaveRegistry(nil)
 		}
 		for _, item := range items {

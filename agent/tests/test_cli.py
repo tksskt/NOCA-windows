@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from noca_agent.cli import build_parser, main
+from noca_agent.compatibility import ROUTER_URL
 from test_config import VALID
 from host_support import HOST_ENVIRONMENT
 
@@ -141,7 +142,7 @@ class CommandTests(unittest.TestCase):
                 self.assertEqual(caught.exception.code, 0)
 
     def test_model_settings_preview_is_read_only_and_excludes_credentials(self):
-        router = "http://host.openshell.internal:8090/v1"
+        router = ROUTER_URL
         config = VALID.replace("https://model.example/v1", router)
         config += ('\n[sandbox_model_overrides.default]\nprofile_model="local:qwen/qwen3.6-35b-a3b"\n'
                    'repair_json_arguments=false\n[models.planner]\nmodel="direct"\n'

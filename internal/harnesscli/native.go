@@ -65,8 +65,17 @@ func (c *Client) nativeAgentArgv(ctx context.Context, target, runsDir string) ([
 	if c.AgentRuntime == sandboxpkg.RuntimeCodex {
 		return []string{"python3", "/app/run_with_harness.py", "--config", sandboxcfg.ConfigPath, "--state-dir", normalizeRunsDir(runsDir)}, nil
 	}
-	_, err := c.nativeSupportsMCP(ctx, target)
+	box, err := c.box(target)
 	if err != nil {
+		return nil, err
+	}
+	if box != nil {
+		if normalizeRunsDir(runsDir) != DefaultRunsDir {
+			return nil, errors.New("Windows sandboxes have one fixed folder for task state")
+		}
+		return box.AgentCommand(), nil
+	}
+	if _, err := c.nativeSupportsMCP(ctx, target); err != nil {
 		return nil, err
 	}
 	return nativeArgv(runsDir), nil
@@ -76,6 +85,11 @@ func (c *Client) nativeAgentArgv(ctx context.Context, target, runsDir string) ([
 func (c *Client) CheckMCP(ctx context.Context, target, server string, timeout int) (json.RawMessage, error) {
 	if c.AgentRuntime != sandboxpkg.RuntimeNative {
 		return nil, fmt.Errorf("MCP connection checks require a native-agent sandbox")
+	}
+	if box, err := c.box(target); err != nil {
+		return nil, err
+	} else if box != nil {
+		return nil, errors.New("MCP servers are not available in Windows sandboxes yet")
 	}
 	_, err := c.nativeSupportsMCP(ctx, target)
 	if err != nil {
@@ -98,10 +112,15 @@ func (c *Client) nativeExec(ctx context.Context, target string, timeout int, run
 	if err != nil {
 		return openshell.Result{}, err
 	}
-	argv := []string{"sandbox", "exec", "-n", target, noTTYFlag, timeoutFlag, strconv.Itoa(timeout), "--",
-		"sh", "-c", nativeEnvironmentPrefix + "exec \"$@\"", "noca-native"}
-	argv = append(argv, agentArgv...)
-	result, runErr := c.Runtime.Run(ctx, append(argv, args...)...)
+	command := append(append([]string(nil), agentArgv...), args...)
+	box, err := c.box(target)
+	if err != nil {
+		return openshell.Result{}, err
+	}
+	if box == nil {
+		command = append([]string{"sh", "-c", nativeEnvironmentPrefix + "exec \"$@\"", "noca-native"}, command...)
+	}
+	result, runErr := c.boxExec(ctx, target, timeout, command)
 	var envelope struct {
 		OK    bool            `json:"ok"`
 		Data  json.RawMessage `json:"data"`
@@ -330,11 +349,15 @@ func (c *Client) nativeStart(ctx context.Context, target, taskID, query, runsDir
 			return err
 		}
 	}
-	pid, err := c.nativeLaunch(ctx, target, taskID, runsDir, argv)
+	pid, launch, err := c.nativeLaunch(ctx, target, taskID, runsDir, argv)
 	if err != nil {
 		return err
 	}
-	return c.nativeWaitStarted(ctx, target, taskID, runsDir, after, pid)
+	err = c.nativeWaitStarted(ctx, target, taskID, runsDir, after, pid, launch)
+	if launch != nil {
+		return errors.Join(err, launch.box.FinishLaunch(launch.id))
+	}
+	return err
 }
 
 func (c *Client) nativeStartArgs(ctx context.Context, target, taskID, query, runsDir string) ([]string, int, error) {
@@ -391,21 +414,28 @@ func (c *Client) nativeResumeCursor(ctx context.Context, target, taskID, runsDir
 	}
 }
 
-func (c *Client) nativeLaunch(ctx context.Context, target, taskID, runsDir string, argv []string) (int, error) {
+func (c *Client) nativeLaunch(ctx context.Context, target, taskID, runsDir string, argv []string) (int, *boxLaunch, error) {
+	box, err := c.box(target)
+	if err != nil {
+		return 0, nil, err
+	}
+	if box != nil {
+		return c.launchInBox(ctx, box, target, taskID, argv)
+	}
 	if pid, handled, err := c.launchWithBroker(ctx, target, taskID, runsDir, argv); handled {
-		return pid, err
+		return pid, nil, err
 	}
 	logPath := shellQuote(nativeLogPath(taskID, runsDir))
 	command := fmt.Sprintf("%smkdir -p %s; nohup %s >%s 2>&1 </dev/null & printf '%%s\\n' \"$!\"", nativeEnvironmentPrefix, shellQuote(path.Dir(nativeLogPath(taskID, runsDir))), quoteNativeArgv(argv), logPath)
 	result, err := c.execShell(ctx, target, 5, command)
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	pid, err := strconv.Atoi(strings.TrimSpace(result.Stdout))
 	if err != nil || pid <= 0 {
-		return 0, errors.New("agent launcher did not return a process ID")
+		return 0, nil, errors.New("agent launcher did not return a process ID")
 	}
-	return pid, nil
+	return pid, nil, nil
 }
 
 const nativeEnvironmentPrefix = "set -eu; if [ -f /app/runtime.env ]; then set -a; . /app/runtime.env; set +a; fi; "
@@ -418,7 +448,7 @@ func quoteNativeArgv(argv []string) string {
 	return strings.Join(quoted, " ")
 }
 
-func (c *Client) nativeWaitStarted(ctx context.Context, target, taskID, runsDir string, after, pid int) error {
+func (c *Client) nativeWaitStarted(ctx context.Context, target, taskID, runsDir string, after, pid int, launch *boxLaunch) error {
 	startupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	logPath := shellQuote(nativeLogPath(taskID, runsDir))
@@ -431,12 +461,12 @@ func (c *Client) nativeWaitStarted(ctx context.Context, target, taskID, runsDir 
 			return nil
 		}
 		after = next
-		probe, err := c.execShell(startupCtx, target, 5, fmt.Sprintf("if kill -0 %d 2>/dev/null; then printf running; else cat %s; fi", pid, logPath))
+		running, output, err := c.nativeRunning(startupCtx, target, logPath, pid, launch)
 		if err != nil {
 			return err
 		}
-		if probe.Stdout != "running" {
-			return fmt.Errorf("agent failed to start: %s", strings.TrimSpace(probe.Stdout))
+		if !running {
+			return fmt.Errorf("agent failed to start: %s", strings.TrimSpace(output))
 		}
 		select {
 		case <-startupCtx.Done():
@@ -444,6 +474,15 @@ func (c *Client) nativeWaitStarted(ctx context.Context, target, taskID, runsDir 
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
+}
+
+func (c *Client) nativeRunning(ctx context.Context, target, logPath string, pid int, launch *boxLaunch) (bool, string, error) {
+	if launch != nil {
+		status, err := c.boxLaunchStatus(ctx, target, launch)
+		return status.Running, status.Output, err
+	}
+	probe, err := c.execShell(ctx, target, 5, fmt.Sprintf("if kill -0 %d 2>/dev/null; then printf running; else cat %s; fi", pid, logPath))
+	return probe.Stdout == "running", probe.Stdout, err
 }
 
 func (c *Client) nativeStartupEvents(ctx context.Context, target, taskID, runsDir string, after, pid int) (int, bool, error) {

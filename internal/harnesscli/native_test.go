@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
 )
@@ -477,7 +478,7 @@ func (f *profileSyncFixture) run(args []string) (openshell.Result, error) {
 		if f.failSync == "read" {
 			return openshell.Result{}, errors.New("read denied")
 		}
-		config := "[models.default]\nmodel='route'\nbase_url='http://host.openshell.internal:8090/v1'\n"
+		config := "[models.default]\nmodel='route'\nbase_url='http://" + inferenceendpoint.Host + ":8090/v1'\n"
 		if f.failSync == "api" {
 			f.client.ModelProfiles["route"] = "anthropic:claude-sonnet-5-5"
 			config += "api='responses'\n"

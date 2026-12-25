@@ -16,12 +16,11 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, ValidationError
 from pydantic import field_serializer, field_validator, model_validator
 
-from .compatibility import ModelCompatibility, compatibility
+from .compatibility import ROUTER_URL as _ROUTER_URL, ModelCompatibility, compatibility
 
 
 PREFIX = "NOCA_AGENT_"
 ROLES = ("default", "planner", "computer_use", "browser_use", "terminal_use", "vision")
-_ROUTER_URL = "http://host.openshell.internal:8090/v1"
 _OVERRIDE_FIELDS = ("coordinate_scale", "flat_actions", "constrained_planner_schema",
                     "repair_json_arguments", "parallel_tool_calls", "force_tool_calls", "omit_tool_patterns")
 

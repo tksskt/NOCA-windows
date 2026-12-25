@@ -11,6 +11,7 @@ import (
 	"strconv"
 
 	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
 )
@@ -89,6 +90,11 @@ func managedClientURL(path []string) string {
 // ReconcileInferenceURLs surfaces any failed repair; a successful router curl
 // alone cannot establish that the agent's configured endpoint is usable.
 func ReconcileInferenceURLs(ctx context.Context, runtime CommandRunner, target string, codex bool) error {
+	if box, err := mxcbox.For(runtime, target); err != nil {
+		return err
+	} else if box != nil {
+		return box.UpdateConfig(ctx, RewriteManagedInferenceURLs)
+	}
 	paths := []string{ConfigPath}
 	if codex {
 		paths = append(paths, "/app/.codex/config.toml")

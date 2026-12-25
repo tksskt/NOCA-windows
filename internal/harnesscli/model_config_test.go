@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
@@ -60,7 +61,7 @@ func (m *modelLaunch) run(args []string) (openshell.Result, error) {
 }
 
 func testModelClient(m *modelLaunch) *Client {
-	m.config = "[models.default]\nmodel='noca/general'\nbase_url='http://host.openshell.internal:8090/v1'\n"
+	m.config = "[models.default]\nmodel='noca/general'\nbase_url='http://" + inferenceendpoint.Host + ":8090/v1'\n"
 	return &Client{Runtime: nativeTestRunner(m.run), AgentRuntime: sandboxpkg.RuntimeNative,
 		ModelProfiles:  map[string]string{"noca/general": "openai:qwen4-35b-a3b"},
 		ModelOverrides: sandboxcfg.ModelOverrides{"default": {"flat_actions": false}}}

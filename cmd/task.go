@@ -18,6 +18,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/harnesscli"
 	"github.com/NVIDIA/NOCA/internal/mcpbroker"
+	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/router"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
@@ -725,7 +726,7 @@ func newHarnessClientForRecord(record sandbox.Record) (*harnesscli.Client, error
 		return nil, err
 	}
 	client := &harnesscli.Client{Runtime: runtime, AgentRuntime: record.AgentRuntime}
-	if record.AgentRuntime == sandboxpkg.RuntimeNative {
+	if record.AgentRuntime == sandboxpkg.RuntimeNative && record.SandboxPackage != openshell.WindowsSandboxPackage {
 		client.MCPBroker, err = mcpbroker.New(config.MCPServersRegistryPath(), record.LinkedVM != "")
 		if err != nil {
 			return nil, err

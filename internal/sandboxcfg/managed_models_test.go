@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/pelletier/go-toml/v2"
+
+	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 )
 
 const managedConfig = `# Keep my settings
@@ -16,14 +18,14 @@ state_dir = "/app/.noca_runs"
 
 [models.default]
 model = "noca/general"
-base_url = "http://host.openshell.internal:8090/v1"
+base_url = "http://` + inferenceendpoint.Host + `:8090/v1"
 profile_model = "openai:qwen/qwen3.6-35b-a3b"
 api_key_ref = "my-reference"
 stream = true
 
 [models.planner]
 model = "noca/planning"
-base_url = "http://host.openshell.internal:8090/v1"
+base_url = "http://` + inferenceendpoint.Host + `:8090/v1"
 profile_model = "anthropic:claude-opus"
 
 [services]
@@ -88,7 +90,7 @@ func TestOverrideRejections(t *testing.T) {
 		{strings.ReplaceAll(managedConfig, "openai:qwen/qwen3.6-35b-a3b", "openai:invalid id"), "default", "noca/general"},
 		{strings.ReplaceAll(managedConfig, "openai:qwen/qwen3.6-35b-a3b", "openai:sk-private"), "default", "noca/general"},
 		{managedConfig, "vision", "noca/general"},
-		{strings.ReplaceAll(managedConfig, "host.openshell.internal", "direct.example"), "default", "noca/general"},
+		{strings.ReplaceAll(managedConfig, inferenceendpoint.Host, "direct.example"), "default", "noca/general"},
 		{managedConfig + "\n[sandbox_model_overrides.default]\nflat_actions=true\n", "default", "noca/general"},
 	} {
 		updated, err := replaceModelOverrides([]byte(tc.cfg), ModelOverrides{tc.role: {"model": tc.hint, "flat_actions": true}})

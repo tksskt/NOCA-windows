@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 )
 
@@ -39,6 +40,11 @@ func SetSandboxServices(ctx context.Context, runtime CommandRunner, sandboxID, h
 func SetSandboxParserEnabled(ctx context.Context, runtime CommandRunner, sandboxID string, enabled bool) error {
 	if runtime == nil {
 		return fmt.Errorf("sandbox runtime is required")
+	}
+	if box, err := mxcbox.For(runtime, sandboxID); err != nil {
+		return err
+	} else if box != nil {
+		return setBoxParser(ctx, box, enabled)
 	}
 	script := BuildParserEnabledRewriteScript(enabled)
 	result, err := runtime.Run(

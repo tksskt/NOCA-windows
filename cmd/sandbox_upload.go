@@ -5,6 +5,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/relay"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
@@ -79,6 +81,18 @@ func runSandboxUpload(ctx context.Context, out io.Writer, target, source, destin
 	runtime, err := resolveRuntimeForSandboxRecord(record, io.Discard)
 	if err != nil {
 		return err
+	}
+	if box, err := mxcbox.For(runtime, record.ID); err != nil {
+		return err
+	} else if box != nil {
+		if !skill {
+			return errors.New("file uploads to Windows sandboxes are not available yet; only skills can be uploaded")
+		}
+		destination, err = box.AddSkill(source)
+		if err != nil {
+			return err
+		}
+		return reportSandboxUpload(out, record.ID, source, destination, skill)
 	}
 	if skill {
 		destination, err = prepareUploadSkills(ctx, runtime, record)

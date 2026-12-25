@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
 	"github.com/NVIDIA/NOCA/internal/vm"
@@ -371,6 +372,14 @@ func (l *Linker) unlinkUnlocked(ctx context.Context, sandboxID string) (UnlinkRe
 }
 
 func (l *Linker) setSandboxToolServers(ctx context.Context, runtime ConfigRuntime, record Record, host, authHeader, authToken string) error {
+	if box, err := mxcbox.For(runtime, record.ID); err != nil {
+		return err
+	} else if box != nil {
+		if authToken != "" {
+			return errors.New("the previous target is no longer registered, so its certificate authority is unknown")
+		}
+		return sandboxcfg.ConfigureBoxServices(ctx, box, host, "", "", "")
+	}
 	caFile := ""
 	if authToken != "" {
 		caFile = sandboxcfg.ServiceTLSCAPath
@@ -393,6 +402,11 @@ func (l *Linker) setSandboxVMToolServers(ctx context.Context, runtime ConfigRunt
 	}
 	authHeader, authToken := vmAuthConfig(record)
 	localCAPath := vm.ServiceTLSCAPath(record.ID)
+	if box, err := mxcbox.For(runtime, sandbox.ID); err != nil {
+		return err
+	} else if box != nil {
+		return sandboxcfg.ConfigureBoxServices(ctx, box, record.Address, authHeader, authToken, localCAPath)
+	}
 	// Generated trust material must be transferred even when the credential root
 	// is inside a Git-ignored directory.
 	if _, err := runtime.Run(ctx, "sandbox", "upload", sandbox.ID, localCAPath, sandboxcfg.ServiceTLSCAPath, "--no-git-ignore"); err != nil {

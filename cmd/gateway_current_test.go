@@ -295,7 +295,7 @@ func TestGatewayStartIgnoresExternalRegistrationsAndCreatesManagedGateway(t *tes
 		{Stdout: `[{"name":"nemoclaw","endpoint":"https://127.0.0.1:8080","active":true}]`},
 		{},
 		{},
-		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"0.1.4"}`},
+		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"` + strings.TrimPrefix(openshell.Version, "v") + `"}`},
 	}}
 	resolveGatewayRuntime = func(io.Writer) (gatewayCommandRunner, error) { return fake, nil }
 
@@ -334,7 +334,7 @@ func TestGatewayStartReusesOnlyManagedManifest(t *testing.T) {
 	fake := &fakeGatewayRuntime{results: []openshell.Result{
 		{Stdout: `[{"name":"nemoclaw","endpoint":"https://127.0.0.1:8080","active":true},{"name":"noca-owned","endpoint":"https://127.0.0.1:18080","active":false}]`},
 		{},
-		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"0.1.4"}`},
+		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"` + strings.TrimPrefix(openshell.Version, "v") + `"}`},
 	}}
 	resolveGatewayRuntime = func(io.Writer) (gatewayCommandRunner, error) { return fake, nil }
 
@@ -471,8 +471,8 @@ func TestGatewayStatusAndInfoAreManifestScoped(t *testing.T) {
 	managed := managedgateway.Manifest{Name: "noca-owned", Endpoint: "https://127.0.0.1:18080", Ownership: managedgateway.OwnershipOwned, Lifecycle: managedgateway.LifecycleRunning}
 	loadGatewayManifest = func() (managedgateway.Manifest, error) { return managed, nil }
 	fake := &fakeGatewayRuntime{results: []openshell.Result{
-		{Stdout: `{"gateway":"external","server":"http://127.0.0.1:9","status":"connected","authentication":{"status":"authenticated"},"version":"0.1.4"}`},
-		{Stdout: `{"gateway":"external","server":"http://127.0.0.1:9","status":"connected","authentication":{"status":"authenticated"},"version":"0.1.4"}`},
+		{Stdout: `{"gateway":"external","server":"http://127.0.0.1:9","status":"connected","authentication":{"status":"authenticated"},"version":"` + strings.TrimPrefix(openshell.Version, "v") + `"}`},
+		{Stdout: `{"gateway":"external","server":"http://127.0.0.1:9","status":"connected","authentication":{"status":"authenticated"},"version":"` + strings.TrimPrefix(openshell.Version, "v") + `"}`},
 	}}
 	resolveGatewayRuntime = func(io.Writer) (gatewayCommandRunner, error) { return fake, nil }
 	var statusOut bytes.Buffer
@@ -525,7 +525,7 @@ func TestGatewayStopRestartPreservesSandboxRegistryIdentity(t *testing.T) {
 	fake := &fakeGatewayRuntime{results: []openshell.Result{
 		{Stdout: `[{"name":"noca-owned","endpoint":"https://127.0.0.1:18080","active":true}]`},
 		{},
-		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"0.1.4"}`},
+		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"` + strings.TrimPrefix(openshell.Version, "v") + `"}`},
 	}}
 	resolveGatewayRuntime = func(io.Writer) (gatewayCommandRunner, error) { return fake, nil }
 	if err := runGatewayStart(context.Background(), io.Discard); err != nil {
@@ -700,7 +700,7 @@ func TestGatewayDestroyRestartsStoppedGatewayBeforeInventory(t *testing.T) {
 	fake := &fakeGatewayRuntime{results: []openshell.Result{
 		{Stdout: `[{"name":"noca-owned","endpoint":"https://127.0.0.1:18080","active":true}]`},
 		{Stdout: `[{"name":"noca-owned","endpoint":"https://127.0.0.1:18080","active":true}]`},
-		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"0.1.4"}`},
+		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"` + strings.TrimPrefix(openshell.Version, "v") + `"}`},
 		{Stdout: `[]`},
 		{Stdout: `[{"name":"noca-owned","endpoint":"https://127.0.0.1:18080","active":true}]`},
 		{},
@@ -733,7 +733,7 @@ func TestGatewayDestroyUsesObservedStoppedStateInsteadOfRunningManifest(t *testi
 	fake := &fakeGatewayRuntime{results: []openshell.Result{
 		{Stdout: `[{"name":"noca-owned","endpoint":"https://127.0.0.1:18080","active":true}]`},
 		{Stdout: `[{"name":"noca-owned","endpoint":"https://127.0.0.1:18080","active":true}]`},
-		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"0.1.4"}`},
+		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"` + strings.TrimPrefix(openshell.Version, "v") + `"}`},
 		{Stdout: `[]`},
 		{Stdout: `[{"name":"noca-owned","endpoint":"https://127.0.0.1:18080","active":true}]`},
 		{},
@@ -805,7 +805,7 @@ func TestGatewayDestroySupersedesProvisioningWithoutCreatingRegistration(t *test
 	fake := &fakeGatewayRuntime{results: []openshell.Result{
 		{Stdout: `[]`},
 		{Stdout: `[]`},
-		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"0.1.4"}`},
+		{Stdout: `{"status":"connected","authentication":{"status":"authenticated"},"version":"` + strings.TrimPrefix(openshell.Version, "v") + `"}`},
 		{Stdout: `[]`},
 		{Stdout: `[]`},
 		{Stdout: `[]`},

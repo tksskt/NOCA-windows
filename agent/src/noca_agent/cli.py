@@ -14,7 +14,7 @@ import re
 import sys
 from uuid import uuid4
 
-from .hostfs import reserved_name
+from .hostfs import apply_direct_hosts, reserved_name
 
 
 class CommandError(ValueError):
@@ -171,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
         for stream in (sys.stdout, sys.stderr):
             if hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8")
+    apply_direct_hosts()
     try:
         args = build_parser().parse_args(argv)
         if args.command == "config" and args.model_profiles is not None and not args.model_settings:

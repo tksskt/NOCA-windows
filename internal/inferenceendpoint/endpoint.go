@@ -5,7 +5,6 @@
 package inferenceendpoint
 
 const (
-	Host    = "host.openshell.internal"
 	Port    = "8090"
 	Listen  = "127.0.0.1:" + Port
 	Origin  = "http://" + Host + ":" + Port

@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 )
 
 // ─── Task 2: LoadConfig, SaveConfig, Validate ────────────────────────────────
@@ -415,9 +417,9 @@ func TestDefaultPublicURL(t *testing.T) {
 		listen string
 		want   string
 	}{
-		{"127.0.0.1:8090", "http://host.openshell.internal:8090/v1"},
-		{"127.0.0.1:8090", "http://host.openshell.internal:8090/v1"},
-		{"0.0.0.0:8090", "http://host.openshell.internal:8090/v1"},
+		{"127.0.0.1:8090", "http://" + inferenceendpoint.Host + ":8090/v1"},
+		{"127.0.0.1:8090", "http://" + inferenceendpoint.Host + ":8090/v1"},
+		{"0.0.0.0:8090", "http://" + inferenceendpoint.Host + ":8090/v1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.listen, func(t *testing.T) {
@@ -440,7 +442,7 @@ func TestLoadConfig_DefaultPublicURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.PublicURL != "http://host.openshell.internal:8090/v1" {
+	if cfg.PublicURL != "http://"+inferenceendpoint.Host+":8090/v1" {
 		t.Errorf("PublicURL = %q, want auto-derived default", cfg.PublicURL)
 	}
 }
@@ -455,7 +457,7 @@ func TestFixedRouterEndpointRejectsOverrides(t *testing.T) {
 		"listen: ':9000'\n",
 		"listen: ':0'\n",
 		"public_url: http://custom:8090/v1\n",
-		"public_url: https://host.openshell.internal:8090/v1\n",
+		"public_url: https://" + inferenceendpoint.Host + ":8090/v1\n",
 	} {
 		t.Run(content, func(t *testing.T) {
 			assertEndpointConfigRejected(t, content)

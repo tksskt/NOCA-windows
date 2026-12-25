@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/relayservice"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
@@ -36,6 +37,9 @@ func linkedRelayService(record sandbox.Record) (relayservice.Service, error) {
 func reconcileLinkedRelay(ctx context.Context, record sandbox.Record) error {
 	if record.Lite || (record.AgentRuntime != "" && record.AgentRuntime != sandboxpkg.RuntimeNative) {
 		return nil
+	}
+	if record.SandboxPackage == openshell.WindowsSandboxPackage {
+		return nil // The relay needs Unix sockets, and these sandboxes have no MCP servers.
 	}
 	service, err := linkedRelayService(record)
 	if err != nil {

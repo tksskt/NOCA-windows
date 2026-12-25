@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
 	"go.yaml.in/yaml/v3"
 )
@@ -69,6 +70,11 @@ func applyOwnedNetworkPolicy(ctx context.Context, runtime ConfigRuntime, target 
 // ReconcileRouterPolicy repairs the current sandbox's router block under the
 // same lock as VM/MCP edits. Creation already supplies this block in --policy.
 func ReconcileRouterPolicy(ctx context.Context, runtime ConfigRuntime, target string) error {
+	// A Windows sandbox reaches the router without the policy proxy, and the
+	// router checks its key instead.
+	if box, err := mxcbox.For(runtime, target); err != nil || box != nil {
+		return err
+	}
 	return withSandboxPolicyLock(ctx, target, func() error {
 		files, err := sandboxpkg.EmbeddedFiles(sandboxpkg.PackageConfig{})
 		if err != nil {

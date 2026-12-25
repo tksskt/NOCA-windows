@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -61,42 +62,46 @@ const (
 )
 
 type Manifest struct {
-	SchemaVersion       int       `yaml:"schema_version"`
-	Ownership           string    `yaml:"ownership"`
-	Lifecycle           string    `yaml:"lifecycle"`
-	DestroyStage        string    `yaml:"destroy_stage,omitempty"`
-	OpenShellVersion    string    `yaml:"openshell_version"`
-	Name                string    `yaml:"name"`
-	Endpoint            string    `yaml:"endpoint"`
-	Port                int       `yaml:"port"`
-	CallbackHost        string    `yaml:"callback_host,omitempty"`
-	CLIPath             string    `yaml:"cli_path"`
-	CredentialCLIPath   string    `yaml:"credential_cli_path,omitempty"`
-	CLIHash             string    `yaml:"cli_sha256"`
-	GatewayBinary       string    `yaml:"gateway_binary,omitempty"`
-	GatewayBinaryHash   string    `yaml:"gateway_binary_sha256,omitempty"`
-	SupervisorBinary    string    `yaml:"supervisor_binary,omitempty"`
-	SupervisorHash      string    `yaml:"supervisor_binary_sha256,omitempty"`
-	SupervisorImage     string    `yaml:"supervisor_image,omitempty"`
-	DockerHost          string    `yaml:"docker_host,omitempty"`
-	DockerArchitecture  string    `yaml:"docker_architecture,omitempty"`
-	ServiceManager      string    `yaml:"service_manager,omitempty"`
-	ServiceIdentity     string    `yaml:"service_identity,omitempty"`
-	ServiceFile         string    `yaml:"service_file,omitempty"`
-	ServiceFileHash     string    `yaml:"service_file_sha256,omitempty"`
-	ConfigPath          string    `yaml:"config_path,omitempty"`
-	ConfigHash          string    `yaml:"config_sha256,omitempty"`
-	EnvPath             string    `yaml:"env_path,omitempty"`
-	EnvHash             string    `yaml:"env_sha256,omitempty"`
-	DataDir             string    `yaml:"data_dir,omitempty"`
-	DatabasePath        string    `yaml:"database_path,omitempty"`
-	GatewayRootHash     string    `yaml:"gateway_root_sha256,omitempty"`
-	TLSDir              string    `yaml:"tls_dir"`
-	JWTDir              string    `yaml:"jwt_dir,omitempty"`
-	ProcessID           int       `yaml:"process_id,omitempty"`
-	RegistrationCreated bool      `yaml:"registration_created"`
-	CreatedAt           time.Time `yaml:"created_at"`
-	UpdatedAt           time.Time `yaml:"updated_at"`
+	SchemaVersion     int    `yaml:"schema_version"`
+	Ownership         string `yaml:"ownership"`
+	Lifecycle         string `yaml:"lifecycle"`
+	DestroyStage      string `yaml:"destroy_stage,omitempty"`
+	OpenShellVersion  string `yaml:"openshell_version"`
+	Name              string `yaml:"name"`
+	Endpoint          string `yaml:"endpoint"`
+	Port              int    `yaml:"port"`
+	CallbackHost      string `yaml:"callback_host,omitempty"`
+	CLIPath           string `yaml:"cli_path"`
+	CredentialCLIPath string `yaml:"credential_cli_path,omitempty"`
+	CLIHash           string `yaml:"cli_sha256"`
+	GatewayBinary     string `yaml:"gateway_binary,omitempty"`
+	GatewayBinaryHash string `yaml:"gateway_binary_sha256,omitempty"`
+	SupervisorBinary  string `yaml:"supervisor_binary,omitempty"`
+	SupervisorHash    string `yaml:"supervisor_binary_sha256,omitempty"`
+	SupervisorImage   string `yaml:"supervisor_image,omitempty"`
+	DockerHost        string `yaml:"docker_host,omitempty"`
+	// ComputeDriver is empty for Docker and "mxc" for Windows.
+	ComputeDriver string `yaml:"compute_driver,omitempty"`
+	// CompanionHashes pins the programs that the gateway starts from its folder.
+	CompanionHashes     map[string]string `yaml:"companion_sha256,omitempty"`
+	DockerArchitecture  string            `yaml:"docker_architecture,omitempty"`
+	ServiceManager      string            `yaml:"service_manager,omitempty"`
+	ServiceIdentity     string            `yaml:"service_identity,omitempty"`
+	ServiceFile         string            `yaml:"service_file,omitempty"`
+	ServiceFileHash     string            `yaml:"service_file_sha256,omitempty"`
+	ConfigPath          string            `yaml:"config_path,omitempty"`
+	ConfigHash          string            `yaml:"config_sha256,omitempty"`
+	EnvPath             string            `yaml:"env_path,omitempty"`
+	EnvHash             string            `yaml:"env_sha256,omitempty"`
+	DataDir             string            `yaml:"data_dir,omitempty"`
+	DatabasePath        string            `yaml:"database_path,omitempty"`
+	GatewayRootHash     string            `yaml:"gateway_root_sha256,omitempty"`
+	TLSDir              string            `yaml:"tls_dir"`
+	JWTDir              string            `yaml:"jwt_dir,omitempty"`
+	ProcessID           int               `yaml:"process_id,omitempty"`
+	RegistrationCreated bool              `yaml:"registration_created"`
+	CreatedAt           time.Time         `yaml:"created_at"`
+	UpdatedAt           time.Time         `yaml:"updated_at"`
 }
 
 type Runtime interface {
@@ -324,7 +329,7 @@ func (m Manifest) validateOwnedArtifacts() error {
 	if !filepath.IsAbs(m.CLIPath) || !validHash(m.CLIHash) || !filepath.IsAbs(m.TLSDir) {
 		return errors.New("invalid gateway binary or TLS metadata")
 	}
-	if m.SupervisorImage != SupervisorImage || !filepath.IsAbs(m.GatewayBinary) || !validHash(m.GatewayBinaryHash) || !filepath.IsAbs(m.SupervisorBinary) || !validHash(m.SupervisorHash) || !filepath.IsAbs(m.ConfigPath) || !validHash(m.ConfigHash) || !filepath.IsAbs(m.EnvPath) || !validHash(m.EnvHash) || !filepath.IsAbs(m.DataDir) || !filepath.IsAbs(m.JWTDir) {
+	if !filepath.IsAbs(m.GatewayBinary) || !validHash(m.GatewayBinaryHash) || !filepath.IsAbs(m.SupervisorBinary) || !validHash(m.SupervisorHash) || !filepath.IsAbs(m.ConfigPath) || !validHash(m.ConfigHash) || !filepath.IsAbs(m.EnvPath) || !validHash(m.EnvHash) || !filepath.IsAbs(m.DataDir) || !filepath.IsAbs(m.JWTDir) {
 		return errors.New("incomplete NOCA-owned gateway manifest")
 	}
 	if m.ServiceManager != "launchd" && m.ServiceManager != systemdUserManager && m.ServiceManager != "standalone" {
@@ -332,6 +337,15 @@ func (m Manifest) validateOwnedArtifacts() error {
 	}
 	if strings.TrimSpace(m.ServiceIdentity) == "" || !filepath.IsAbs(m.ServiceFile) {
 		return errors.New("incomplete managed gateway service identity")
+	}
+	if m.UsesMXC() {
+		return m.validateMXCMetadata()
+	}
+	if m.ComputeDriver != "" || len(m.CompanionHashes) != 0 {
+		return errors.New("invalid managed gateway compute driver")
+	}
+	if m.SupervisorImage != SupervisorImage {
+		return errors.New("incomplete NOCA-owned gateway manifest")
 	}
 	dockerURL, err := url.Parse(m.DockerHost)
 	if err != nil || dockerURL.Scheme != "unix" || !urlpath.IsAbs(dockerURL.Path) || strings.TrimSpace(m.DockerArchitecture) == "" {
@@ -438,6 +452,7 @@ func (m Manifest) validateRecordedFiles() error {
 	checks[m.SupervisorBinary] = m.SupervisorHash
 	checks[m.ConfigPath] = m.ConfigHash
 	checks[m.EnvPath] = m.EnvHash
+	maps.Copy(checks, m.companionChecks())
 	if m.SchemaVersion == SchemaVersion {
 		checks[m.ServiceFile] = m.ServiceFileHash
 	}
@@ -458,11 +473,11 @@ func (m Manifest) validateRecordedFilesForLifecycle() error {
 		return m.validateRecordedFiles()
 	}
 
-	for path, want := range map[string]string{
-		m.CLIPath:          m.CLIHash,
-		m.GatewayBinary:    m.GatewayBinaryHash,
-		m.SupervisorBinary: m.SupervisorHash,
-	} {
+	programs := m.companionChecks()
+	programs[m.CLIPath] = m.CLIHash
+	programs[m.GatewayBinary] = m.GatewayBinaryHash
+	programs[m.SupervisorBinary] = m.SupervisorHash
+	for path, want := range programs {
 		if err := validateRecordedFile(path, want, false); err != nil {
 			return err
 		}
@@ -659,6 +674,9 @@ func AllocatePort() (int, error) {
 			continue
 		}
 		_ = loopback.Close()
+		if !probeWildcardPort {
+			return port, nil
+		}
 		wildcard, wildcardErr := net.Listen("tcp4", net.JoinHostPort(wildcardIPv4Address, portText))
 		if wildcardErr == nil {
 			_ = wildcard.Close()
@@ -686,15 +704,18 @@ func (m *Manager) NewOwned(ctx context.Context, rt Runtime) (Manifest, error) {
 	if err != nil {
 		return Manifest{}, err
 	}
-	dockerHost, err := DockerHost()
-	if err != nil {
-		return Manifest{}, err
+	dockerHost, arch, supervisorImage, driver := "", "", "", computeDriverMXC
+	if m.GOOS != "windows" {
+		dockerHost, err = DockerHost()
+		if err != nil {
+			return Manifest{}, err
+		}
+		out, err := m.RunCommand(ctx, "docker", []string{"info", "--format", "{{.Architecture}}"}, []string{"DOCKER_HOST=" + dockerHost})
+		if err != nil {
+			return Manifest{}, fmt.Errorf("docker daemon is not reachable at %s: %w", dockerHost, err)
+		}
+		arch, supervisorImage, driver = strings.TrimSpace(string(out)), SupervisorImage, ""
 	}
-	out, err := m.RunCommand(ctx, "docker", []string{"info", "--format", "{{.Architecture}}"}, []string{"DOCKER_HOST=" + dockerHost})
-	if err != nil {
-		return Manifest{}, fmt.Errorf("docker daemon is not reachable at %s: %w", dockerHost, err)
-	}
-	arch := strings.TrimSpace(string(out))
 	supervisor, err := rt.EnsureSandboxBinary(ctx, arch)
 	if err != nil {
 		return Manifest{}, err
@@ -716,7 +737,7 @@ func (m *Manager) NewOwned(ctx context.Context, rt Runtime) (Manifest, error) {
 		return Manifest{}, err
 	}
 	now := m.Now().UTC()
-	value := Manifest{CallbackHost: callbackHost, SchemaVersion: SchemaVersion, Ownership: OwnershipOwned, Lifecycle: LifecycleProvisioning, OpenShellVersion: openshell.Version, Name: "noca-" + suffix, Endpoint: fmt.Sprintf("https://127.0.0.1:%d", port), Port: port, CLIPath: cli, GatewayBinary: gateway, SupervisorBinary: supervisor, SupervisorImage: SupervisorImage, DockerHost: dockerHost, DockerArchitecture: arch, ConfigPath: filepath.Join(root, "gateway.toml"), EnvPath: filepath.Join(root, "gateway.env"), DataDir: filepath.Join(root, "data"), DatabasePath: filepath.Join(root, "data", gatewayDatabaseFilename), GatewayRootHash: hashString(root), TLSDir: filepath.Join(root, "tls"), JWTDir: filepath.Join(root, "jwt"), CreatedAt: now, UpdatedAt: now}
+	value := Manifest{CallbackHost: callbackHost, SchemaVersion: SchemaVersion, Ownership: OwnershipOwned, Lifecycle: LifecycleProvisioning, OpenShellVersion: openshell.Version, Name: "noca-" + suffix, Endpoint: fmt.Sprintf("https://127.0.0.1:%d", port), Port: port, CLIPath: cli, GatewayBinary: gateway, SupervisorBinary: supervisor, SupervisorImage: supervisorImage, ComputeDriver: driver, DockerHost: dockerHost, DockerArchitecture: arch, ConfigPath: filepath.Join(root, "gateway.toml"), EnvPath: filepath.Join(root, "gateway.env"), DataDir: filepath.Join(root, "data"), DatabasePath: filepath.Join(root, "data", gatewayDatabaseFilename), GatewayRootHash: hashString(root), TLSDir: filepath.Join(root, "tls"), JWTDir: filepath.Join(root, "jwt"), CreatedAt: now, UpdatedAt: now}
 	if err := hashOwnedGatewayBinaries(&value); err != nil {
 		return Manifest{}, err
 	}
@@ -751,7 +772,10 @@ func hashOwnedGatewayBinaries(value *Manifest) error {
 		return err
 	}
 	value.SupervisorHash, err = HashFile(value.SupervisorBinary)
-	return err
+	if err != nil || !value.UsesMXC() {
+		return err
+	}
+	return value.recordMXCPrograms()
 }
 
 func (m *Manager) generateCertificates(ctx context.Context, value Manifest) error {
@@ -773,9 +797,9 @@ func (m *Manager) generateCertificates(ctx context.Context, value Manifest) erro
 	}
 	args := []string{"generate-certs", "--output-dir", bootstrap, serverSANFlag, "host.openshell.internal", serverSANFlag, "localhost", serverSANFlag, "127.0.0.1", serverSANFlag, callbackHostForManifest(value)}
 	var environment []string
-	if secure {
+	if secure || value.UsesMXC() {
 		// Upstream certgen also writes an auto-discovery client key. Contain
-		// that copy in the same memory-backed bootstrap directory.
+		// that copy in the bootstrap directory, which is removed below.
 		environment = []string{"XDG_CONFIG_HOME=" + filepath.Join(bootstrap, "discovery")}
 	}
 	if _, err := m.RunCommand(ctx, value.GatewayBinary, args, environment); err != nil {
@@ -1053,10 +1077,19 @@ func (m *Manager) materializeProvisioning(plan provisioningPlan) error {
 
 func renderTOML(v Manifest) string {
 	q := strconv.Quote
-	socket, _ := url.Parse(v.DockerHost)
-	return strings.Join([]string{
+	driver, driverSettings := computeDriverMXC, renderMXCDriver(v)
+	if !v.UsesMXC() {
+		socket, _ := url.Parse(v.DockerHost)
+		driver, driverSettings = "docker", []string{
+			"[openshell.drivers.docker]", "socket_path = " + q(socket.Path),
+			"sandbox_label = " + q(v.Name), "grpc_endpoint = " + q(fmt.Sprintf("https://%s:%d", callbackHostForManifest(v), v.Port)),
+			"supervisor_image = " + q(v.SupervisorImage), "supervisor_bin = " + q(v.SupervisorBinary),
+			"image_pull_policy = \"if_not_present\"", "app_armor_profile = \"Unconfined\"", "",
+		}
+	}
+	return strings.Join(append([]string{
 		"[openshell]", "version = 2", "",
-		"[openshell.gateway]", "compute_driver = \"docker\"", "disable_tls = false",
+		"[openshell.gateway]", "compute_driver = " + q(driver), "disable_tls = false",
 		"guest_tls_ca = " + q(filepath.Join(v.TLSDir, caCertificateFilename)), "",
 		"[openshell.gateway.tls]", "cert_path = " + q(filepath.Join(v.TLSDir, "server", tlsCertificateFilename)),
 		"key_path = " + q(filepath.Join(v.TLSDir, "server", tlsKeyFilename)),
@@ -1067,11 +1100,7 @@ func renderTOML(v Manifest) string {
 		"gateway_id = " + q(v.Name), "",
 		"[openshell.gateway.auth]", "allow_unauthenticated_users = false", "",
 		"[openshell.gateway.credential_storage]", "key_encryption_key_path = " + q(filepath.Join(v.DataDir, "credential-key.bin")), "",
-		"[openshell.drivers.docker]", "socket_path = " + q(socket.Path),
-		"sandbox_label = " + q(v.Name), "grpc_endpoint = " + q(fmt.Sprintf("https://%s:%d", callbackHostForManifest(v), v.Port)),
-		"supervisor_image = " + q(v.SupervisorImage), "supervisor_bin = " + q(v.SupervisorBinary),
-		"image_pull_policy = \"if_not_present\"", "app_armor_profile = \"Unconfined\"", "",
-	}, "\n")
+	}, driverSettings...), "\n")
 }
 
 func gatewayEnvironment(v Manifest) [][2]string {
@@ -1079,14 +1108,19 @@ func gatewayEnvironment(v Manifest) [][2]string {
 	if databasePath == "" {
 		databasePath = filepath.Join(v.DataDir, gatewayDatabaseFilename)
 	}
-	return [][2]string{
-		{"DOCKER_HOST", v.DockerHost},
+	var container [][2]string
+	bindAddress := loopbackAddress
+	if !v.UsesMXC() {
+		container = [][2]string{{"DOCKER_HOST", v.DockerHost}}
+		bindAddress = wildcardIPv4Address
+	}
+	return append(container, [][2]string{
 		{"OPENSHELL_GATEWAY_CONFIG", v.ConfigPath},
-		{"OPENSHELL_BIND_ADDRESS", wildcardIPv4Address},
+		{"OPENSHELL_BIND_ADDRESS", bindAddress},
 		{"OPENSHELL_SERVER_PORT", strconv.Itoa(v.Port)},
 		{"OPENSHELL_DB_URL", "sqlite:" + databasePath},
 		{"OPENSHELL_REPLICA_ID", v.Name},
-	}
+	}...)
 }
 
 func renderEnv(v Manifest) (string, error) {
@@ -1110,6 +1144,12 @@ func (m *Manager) renderServiceDefinition(value Manifest) (Manifest, []byte, err
 		value.GatewayRootHash = hashString(managedRoot)
 	}
 	root := filepath.Join(managedRoot, "service")
+	if value.UsesMXC() {
+		value.ServiceManager = standaloneManager
+		value.ServiceIdentity = deterministicServiceIdentity(value.ServiceManager, value.GatewayRootHash)
+		value.ServiceFile = filepath.Join(root, serviceDefinitionBase(value.ServiceManager, value.ServiceIdentity))
+		return value, standaloneDefinition(value), nil
+	}
 	if m.GOOS == "darwin" {
 		value.ServiceManager = "launchd"
 		label := deterministicServiceIdentity(value.ServiceManager, value.GatewayRootHash)
@@ -1565,7 +1605,11 @@ func (m *Manager) startStandalone(v *Manifest) error {
 	if err := m.saveManifest(*v); err != nil {
 		return err
 	}
-	if err := removeSupersededSystemdDefinition(*v); err != nil {
+	if v.UsesMXC() {
+		if err := hardenDataDirectory(*v); err != nil {
+			return err
+		}
+	} else if err := removeSupersededSystemdDefinition(*v); err != nil {
 		return err
 	}
 	pid, err := m.launchStandaloneProcess(v)
@@ -1633,17 +1677,7 @@ func (m *Manager) writeStandaloneDefinition(v *Manifest) error {
 	v.ServiceManager = "standalone"
 	v.ServiceIdentity = deterministicServiceIdentity(v.ServiceManager, v.GatewayRootHash)
 	v.ServiceFile = filepath.Join(root, "service", serviceDefinitionBase(v.ServiceManager, v.ServiceIdentity))
-	definition := []byte(strings.Join([]string{
-		"manager=standalone",
-		"identity=" + v.ServiceIdentity,
-		"gateway_binary=" + v.GatewayBinary,
-		"gateway_binary_sha256=" + v.GatewayBinaryHash,
-		"config=" + v.ConfigPath,
-		"database=" + v.DatabasePath,
-		"port=" + strconv.Itoa(v.Port),
-		"",
-	}, "\n"))
-	if err := AtomicWrite(v.ServiceFile, definition, 0o600); err != nil {
+	if err := AtomicWrite(v.ServiceFile, standaloneDefinition(*v), 0o600); err != nil {
 		return err
 	}
 	v.ServiceFileHash, err = HashFile(v.ServiceFile)
@@ -1668,10 +1702,6 @@ func removeSupersededSystemdDefinition(v Manifest) error {
 }
 
 func launchStandaloneProcess(v *Manifest) (int, error) {
-	databasePath := v.DatabasePath
-	if databasePath == "" {
-		databasePath = filepath.Join(v.DataDir, gatewayDatabaseFilename)
-	}
 	logPath := filepath.Join(config.OpenShellGatewayDir(), "logs", "gateway.log")
 	if err := hostfs.MkdirAll(filepath.Dir(logPath)); err != nil {
 		return 0, err
@@ -1682,7 +1712,10 @@ func launchStandaloneProcess(v *Manifest) (int, error) {
 	}
 	defer func() { _ = log.Close() }()
 	cmd := exec.Command(v.GatewayBinary)
-	cmd.Env = append(os.Environ(), "DOCKER_HOST="+v.DockerHost, "OPENSHELL_GATEWAY_CONFIG="+v.ConfigPath, "OPENSHELL_BIND_ADDRESS=0.0.0.0", "OPENSHELL_SERVER_PORT="+strconv.Itoa(v.Port), "OPENSHELL_DB_URL=sqlite:"+databasePath, "OPENSHELL_REPLICA_ID="+v.Name)
+	cmd.Env = gatewayProcessEnvironment()
+	for _, entry := range gatewayEnvironment(*v) {
+		cmd.Env = append(cmd.Env, entry[0]+"="+entry[1])
+	}
 	cmd.Stdout = log
 	cmd.Stderr = log
 	configureStandaloneProcess(cmd)

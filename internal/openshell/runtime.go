@@ -35,7 +35,9 @@ import (
 var compatibilityJSON []byte
 
 const (
-	Version                          = "v0.1.4"
+	// imageReleaseVersion is the release with container images and the assets in
+	// compatibility.json. Hosts that run it use it as Version.
+	imageReleaseVersion              = "v0.1.4"
 	SupervisorImage                  = "ghcr.io/nvidia/openshell/supervisor@sha256:aa681d8264af6ee860e38349ed3c76609a51778eb6d0f02743df03787b80a290"
 	defaultBinaryVersionProbeTimeout = 10 * time.Second
 	linuxAMD64Platform               = "linux-amd64"
@@ -100,7 +102,7 @@ type Runtime struct {
 }
 
 func CurrentCompatibility() (Compatibility, error) {
-	return loadCompatibility()
+	return hostCompatibility()
 }
 
 func ResolveRuntime() (*Runtime, error) {
@@ -133,6 +135,9 @@ func (r *Runtime) CurrentCompatibility() Compatibility {
 }
 
 func (r *Runtime) EnsureBinary(ctx context.Context) (string, error) {
+	if path, handled, err := r.ensureHostTool(ctx, "openshell.exe"); handled {
+		return path, err
+	}
 	cacheDir, binaryPath, err := r.prepareBinaryCache()
 	if err != nil {
 		return "", err
@@ -224,6 +229,9 @@ func (r *Runtime) downloadBinary(ctx context.Context, cacheDir string) error {
 // externally installed binaries may be reused through a cache symlink and are
 // never modified.
 func (r *Runtime) EnsureGatewayBinary(ctx context.Context) (string, error) {
+	if path, handled, err := r.ensureHostTool(ctx, "openshell-gateway.exe"); handled {
+		return path, err
+	}
 	asset, ok := r.compat.GatewayAssets[runtime.GOOS+"-"+runtime.GOARCH]
 	if !ok {
 		return "", fmt.Errorf("OpenShell gateway %s is unsupported on %s-%s", Version, runtime.GOOS, runtime.GOARCH)
@@ -237,7 +245,16 @@ func (r *Runtime) EnsureGatewayBinary(ctx context.Context) (string, error) {
 
 // EnsureSandboxBinary downloads the Linux supervisor matching the Docker
 // daemon architecture, which can differ from the host architecture on macOS.
+// On Windows it returns the host supervisor and also installs the MXC program
+// that the gateway starts.
 func (r *Runtime) EnsureSandboxBinary(ctx context.Context, dockerArch string) (string, error) {
+	if _, handled, err := r.ensureHostTool(ctx, "wxc-exec.exe"); handled {
+		if err != nil {
+			return "", err
+		}
+		path, _, err := r.ensureHostTool(ctx, "openshell-supervisor.exe")
+		return path, err
+	}
 	platform := "linux-" + normalizeArch(dockerArch)
 	asset, ok := r.compat.SandboxAssets[platform]
 	if !ok {
@@ -613,7 +630,7 @@ func (r *Runtime) CreateSandboxOwnedAtGatewayWithEnv(ctx context.Context, gatewa
 	if err != nil {
 		return Result{}, err
 	}
-	image, err := r.buildSandboxImage(ctx, packagePath, env)
+	source, err := r.sandboxSourceArgs(ctx, packagePath, env)
 	if err != nil {
 		return Result{}, err
 	}
@@ -624,7 +641,9 @@ func (r *Runtime) CreateSandboxOwnedAtGatewayWithEnv(ctx context.Context, gatewa
 	if workspace != "" {
 		args = append(args, "--workspace", workspace)
 	}
-	args = append(args, "sandbox", "create", "--name", id, "--from", image, "--policy", filepath.Join(packagePath, "policy.yaml"), "--no-tty", "--no-auto-providers")
+	args = append(args, "sandbox", "create", "--name", id)
+	args = append(args, source...)
+	args = append(args, "--policy", filepath.Join(packagePath, "policy.yaml"), "--no-tty", "--no-auto-providers")
 	// The supervisor replaces the image HOME with its writable workspace before
 	// starting the SSH login shell. Configure HOME in the workload environment so
 	// startup files remain immutable; env below belongs to the host CLI process.
@@ -669,7 +688,7 @@ func loadCompatibility() (Compatibility, error) {
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return Compatibility{}, errors.New("decode OpenShell release manifest: trailing data")
 	}
-	if data.SchemaVersion != 1 || data.OpenShellVersion != Version || data.HostAlias != "host.openshell.internal" || data.PolicyReadMode != "base" {
+	if data.SchemaVersion != 1 || data.OpenShellVersion != imageReleaseVersion || data.HostAlias != "host.openshell.internal" || data.PolicyReadMode != "base" {
 		return Compatibility{}, errors.New("invalid embedded OpenShell v0.1.4 release manifest")
 	}
 	if !strings.Contains(data.SupervisorImage, "@sha256:") {
@@ -977,6 +996,29 @@ func sandboxEnvArgs(packagePath string) []string {
 		args = append(args, "--env", line)
 	}
 	return args
+}
+
+// DriverConfigFile holds the compute driver settings of a package that runs as a
+// host process instead of a container image.
+const DriverConfigFile = "driver-config.json"
+
+// WindowsSandboxPackage names the sandbox package built for MXC.
+const WindowsSandboxPackage = "noca-windows-mxc"
+
+func (r *Runtime) sandboxSourceArgs(ctx context.Context, packagePath string, env map[string]string) ([]string, error) {
+	driverConfig, err := os.ReadFile(filepath.Join(packagePath, DriverConfigFile))
+	if err == nil {
+		// The driver starts a resident process, so creation must not wait for it.
+		return []string{"--detach", "--driver-config-json", strings.TrimSpace(string(driverConfig))}, nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	image, err := r.buildSandboxImage(ctx, packagePath, env)
+	if err != nil {
+		return nil, err
+	}
+	return []string{"--from", image}, nil
 }
 
 // buildSandboxImage leaves registry credentials in the host environment only.

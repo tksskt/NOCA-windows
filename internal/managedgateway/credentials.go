@@ -12,7 +12,6 @@ import (
 	"github.com/NVIDIA/NOCA/internal/credentials"
 )
 
-var credentialStorageEnabled = credentials.Enabled
 var ErrCredentialMigrationRequired = errors.New("gateway credentials require explicit migration: run noca credentials migrate")
 
 func privateGatewayPaths(v Manifest) []string {

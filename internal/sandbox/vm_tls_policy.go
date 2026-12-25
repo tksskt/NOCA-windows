@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -27,7 +28,10 @@ func decodeSandboxNetworkPolicies(input []byte) (*yaml.Node, *yaml.Node, error) 
 		return nil, nil, fmt.Errorf("active sandbox policy root: %w", err)
 	}
 	if index < 0 {
-		return nil, nil, fmt.Errorf("active sandbox policy has no network_policies")
+		// OpenShell leaves out an empty network policy.
+		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "network_policies"},
+			&yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"})
+		index = len(root.Content) - 2
 	}
 	networkPolicies := root.Content[index+1]
 	if networkPolicies.Kind != yaml.MappingNode {
@@ -73,7 +77,15 @@ func updateVMPolicy(ctx context.Context, runtime ConfigRuntime, sandboxID, host 
 		for _, port := range vmTLSServicePorts {
 			policy.Endpoints = append(policy.Endpoints, networkEndpoint{Host: host, Port: port, TLS: "skip"})
 		}
-		for _, binary := range vmPolicyBinaries {
+		box, err := mxcbox.For(runtime, sandboxID)
+		if err != nil {
+			return err
+		}
+		binaries := vmPolicyBinaries
+		if box != nil {
+			binaries = []string{box.Python()}
+		}
+		for _, binary := range binaries {
 			policy.Binaries = append(policy.Binaries, networkBinary{Path: binary})
 		}
 		desired = &yaml.Node{}

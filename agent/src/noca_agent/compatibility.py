@@ -5,12 +5,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 import re
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 if TYPE_CHECKING:
     from .config import ModelSettings
+
+
+# A Windows sandbox shares the network of the host and has no name for it.
+ROUTER_URL = f"http://{'127.0.0.1' if os.name == 'nt' else 'host.openshell.internal'}:8090/v1"
 
 
 @dataclass(frozen=True)
@@ -79,7 +84,7 @@ def compatibility(model: ModelSettings | None) -> ModelCompatibility:
     # The Hub decoder can run to the token cap on forced Chat tool calls.
     # A managed alias hides the hostname. Match only the Hub's full model ID
     # supplied by the router, never the provider type or the alias alone.
-    managed_hub = (model.base_url == "http://host.openshell.internal:8090/v1"
+    managed_hub = (model.base_url == ROUTER_URL
                    and model.profile_model is not None and upstream == _HUB_NEMOTRON)
     if (force is None and nemotron and model.api == "chat"
             and (managed_hub or urlsplit(model.base_url).hostname == "inference-api.nvidia.com")):

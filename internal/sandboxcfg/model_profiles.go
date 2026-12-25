@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
+	"github.com/NVIDIA/NOCA/internal/mxcbox"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
 )
@@ -189,6 +190,11 @@ func SyncModelProfiles(ctx context.Context, runtime CommandRunner, target string
 }
 
 func updateModelConfig(ctx context.Context, runtime CommandRunner, target string, rewrite func([]byte) ([]byte, error)) error {
+	if box, err := mxcbox.For(runtime, target); err != nil {
+		return err
+	} else if box != nil {
+		return box.UpdateConfig(ctx, rewrite)
+	}
 	result, err := runtime.Run(ctx, "sandbox", "exec", "-n", target, "--no-tty", "--timeout", "10", "--", "cat", ConfigPath)
 	if err != nil {
 		return fmt.Errorf("read agent model profiles: %w", err)
