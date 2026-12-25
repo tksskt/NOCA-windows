@@ -19,6 +19,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/gofrs/flock"
 )
 
@@ -324,7 +325,7 @@ func TestManagerCreateManagedInvokesOpenShellWithNameAndFrom(t *testing.T) {
 		t.Fatalf("CreateManaged() error = %v", err)
 	}
 
-	wantArgs := []string{"sandbox", "create", "--name", "sbx_fixed", "--from", "/tmp/noca-ubuntu-24.04/Dockerfile", "--policy", "/tmp/noca-ubuntu-24.04/policy.yaml"}
+	wantArgs := []string{"sandbox", "create", "--name", "sbx_fixed", "--from", filepath.FromSlash("/tmp/noca-ubuntu-24.04/Dockerfile"), "--policy", filepath.FromSlash("/tmp/noca-ubuntu-24.04/policy.yaml")}
 	if !reflect.DeepEqual(runtime.runArgs[0], wantArgs) {
 		t.Fatalf("run args = %#v, want %#v", runtime.runArgs[0], wantArgs)
 	}
@@ -376,7 +377,7 @@ func TestManagerCreateManagedRetriesWhenGeneratedNameAlreadyExists(t *testing.T)
 		t.Fatalf("record ID = %q, want sbx_fresh", view.Record.ID)
 	}
 
-	wantArgs := []string{"sandbox", "create", "--name", "sbx_fresh", "--from", "/tmp/noca-ubuntu-24.04/Dockerfile", "--policy", "/tmp/noca-ubuntu-24.04/policy.yaml"}
+	wantArgs := []string{"sandbox", "create", "--name", "sbx_fresh", "--from", filepath.FromSlash("/tmp/noca-ubuntu-24.04/Dockerfile"), "--policy", filepath.FromSlash("/tmp/noca-ubuntu-24.04/policy.yaml")}
 	if !reflect.DeepEqual(runtime.runArgs[0], wantArgs) {
 		t.Fatalf("run args = %#v, want %#v", runtime.runArgs[0], wantArgs)
 	}
@@ -933,7 +934,7 @@ func TestManagerCreateManagedContinuesWithWarningWhenLocalMCPSyncFails(t *testin
 }
 
 func TestManagerCreateManagedReconcilesMissingLocalMCPRegistryWithoutWarning(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	var syncStages []string
 	runtime := &fakeReadyRuntime{
@@ -1287,7 +1288,7 @@ func TestManagerCreateManagedRetainsRecoveryRecordForUnstructuredCreateOutput(t 
 
 func testUnstructuredCreateOutput(t *testing.T, stdout string) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	runtime := &fakeReadyRuntime{createResult: openshell.Result{Stdout: stdout}}
 	manager := NewManager(store, runtime, fakePackages{}, io.Discard)
@@ -1309,7 +1310,7 @@ func testUnstructuredCreateOutput(t *testing.T, stdout string) {
 }
 
 func TestManagerCreateManagedRollsBackUnstructuredSuccessfulCreateAfterOwnedReadback(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1339,7 +1340,7 @@ func TestManagerCreateManagedRollsBackUnstructuredSuccessfulCreateAfterOwnedRead
 }
 
 func TestManagerCreateManagedRollsBackNotReadyIdentity(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1369,7 +1370,7 @@ func TestManagerCreateManagedRollsBackNotReadyIdentity(t *testing.T) {
 }
 
 func TestManagerCreateManagedRetriesReadbackWithCleanupContext(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1404,7 +1405,7 @@ func TestManagerCreateManagedRetriesReadbackWithCleanupContext(t *testing.T) {
 }
 
 func TestManagerCreateManagedRefusesRollbackAfterObjectIdentityChanges(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1439,7 +1440,7 @@ func TestManagerCreateManagedRefusesRollbackAfterObjectIdentityChanges(t *testin
 }
 
 func TestManagerCreateManagedRetainsVerifiedRecordWhenRollbackDeleteFails(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1474,7 +1475,7 @@ func TestManagerCreateManagedRetainsVerifiedRecordWhenRollbackDeleteFails(t *tes
 }
 
 func TestManagerCreateManagedFinalizationPreservesConcurrentMetadata(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1511,7 +1512,7 @@ func TestManagerCreateManagedFinalizationPreservesConcurrentMetadata(t *testing.
 }
 
 func TestManagerCreateManagedRetainsChangedGenerationAfterFinalizationFailure(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1563,7 +1564,7 @@ func finalizationFailureRuntime(store *Store, identity string) *fakeReadyRuntime
 }
 
 func TestManagerCreateManagedPreflightsGatewayIdentityBeforeCreating(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	runtime := &incompleteGatewayReadyRuntime{}
 	manager := NewManager(store, runtime, fakePackages{}, io.Discard)
@@ -1582,7 +1583,7 @@ func TestManagerCreateManagedPreflightsGatewayIdentityBeforeCreating(t *testing.
 }
 
 func TestManagerCreateManagedRequiresImmutableOwnershipCreateSupport(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	runtime := &unownedCreateRuntime{}
 	manager := NewManager(store, runtime, fakePackages{}, io.Discard)
@@ -1601,7 +1602,7 @@ func TestManagerCreateManagedRequiresImmutableOwnershipCreateSupport(t *testing.
 }
 
 func TestManagerCreateManagedCleanupIgnoresCancelledCallerContext(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1653,7 +1654,7 @@ func cancelledCleanupRuntime(t *testing.T, identity string, callerCtx context.Co
 }
 
 func TestManagerCreateManagedDoesNotDeleteForeignSameNameAfterCreateError(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1686,7 +1687,7 @@ func TestManagerCreateManagedDoesNotDeleteForeignSameNameAfterCreateError(t *tes
 }
 
 func TestManagerCreateManagedTreatsMissingSandboxAsCompletedRollback(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	installationID, err := InstallationID()
 	if err != nil {
@@ -1716,7 +1717,7 @@ func TestManagerCreateManagedTreatsMissingSandboxAsCompletedRollback(t *testing.
 }
 
 func TestManagerCreateManagedRefusesToReplaceIDInsertedAfterAllocation(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	existing := Record{ID: "sbx_raced", State: "ready", LinkedVM: "vm-existing"}
 	runtime := &fakeReadyRuntime{}
@@ -1948,7 +1949,7 @@ func TestManagerListMatchesCompleteSandboxIdentity(t *testing.T) {
 }
 
 func TestManagerListRecoversOnlySandboxOwnedByThisInstallation(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	installationID, err := InstallationID()
 	if err != nil {
 		t.Fatalf("InstallationID() error = %v", err)
@@ -1993,7 +1994,7 @@ func TestManagerListRecoversOnlySandboxOwnedByThisInstallation(t *testing.T) {
 }
 
 func TestManagerListMergesConcurrentRegistryMutations(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	installationID, err := InstallationID()
 	if err != nil {
 		t.Fatalf("InstallationID() error = %v", err)

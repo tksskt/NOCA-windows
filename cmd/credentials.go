@@ -21,7 +21,7 @@ import (
 )
 
 func init() {
-	command := &cobra.Command{Use: "credentials", Short: "Manage Linux saved credentials and explicit migration"}
+	command := &cobra.Command{Use: "credentials", Short: "Manage saved credentials and explicit migration"}
 	var root string
 	command.PersistentFlags().StringVar(&root, "root", credentials.DefaultRoot(), "Credential metadata root (never contains plaintext secrets)")
 	store := func() *credentials.Store { return &credentials.Store{Root: root} }
@@ -107,7 +107,7 @@ func newCredentialConfigureCommand(store func() *credentials.Store) *cobra.Comma
 		}
 		return json.NewEncoder(cmd.OutOrStdout()).Encode(cfg)
 	}}
-	configure.Flags().String("backend", "secret-service", "secret-service or systemd; existing stores cannot be silently switched")
+	configure.Flags().String("backend", credentials.DefaultBackend(), "secret-service, systemd or dpapi (Windows); existing stores cannot be silently switched")
 	return configure
 }
 

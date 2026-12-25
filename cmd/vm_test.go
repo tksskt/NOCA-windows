@@ -25,6 +25,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/NVIDIA/NOCA/internal/vm"
 	"go.yaml.in/yaml/v3"
 )
@@ -973,7 +974,7 @@ func TestNewVMManagerUsesConfiguredServicePackageEndpoints(t *testing.T) {
 }
 
 func TestNewVMManagerResetsSandboxThroughManagedManifestScope(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	stubManagedGatewayManifest(t)
 	if err := sandbox.NewStore(config.SandboxesPath()).UpsertSandbox(sandbox.Record{ID: "sbx-linked", AgentRuntime: sandboxpkg.RuntimeNative, Mode: "managed", Workspace: "other", LinkedVM: "vm-alpha", LinkedVMHost: "10.0.0.10"}); err != nil {
 		t.Fatal(err)
@@ -1011,6 +1012,7 @@ func TestNewVMManagerResetsSandboxThroughManagedManifestScope(t *testing.T) {
 }
 
 func TestVMRemovalUnlinksConfigAndPolicyForEveryRuntime(t *testing.T) {
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 	for _, agentRuntime := range []string{sandboxpkg.RuntimeNative, "lite", sandboxpkg.RuntimeCodex} {
 		for _, operation := range []string{"remove", "destroy", "policy failure"} {
 			t.Run(agentRuntime+"/"+operation, func(t *testing.T) {
@@ -1059,7 +1061,7 @@ func (r *vmRemovalRuntime) run(args []string) (openshell.Result, error) {
 
 func vmRemovalFixture(t *testing.T, agentRuntime string, failPolicy bool) (*vm.Manager, *vmRemovalRuntime) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	stubManagedGatewayManifest(t)
 	lite := agentRuntime == "lite"
 	if lite {

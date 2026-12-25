@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 type MemoryBackend struct {
@@ -145,9 +147,7 @@ func TestPrivateReadRejectsSymlinkWithoutChmoddingTarget(t *testing.T) {
 	if err := os.WriteFile(target, []byte("private"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Symlink(t, target, link)
 	if _, err := ReadPrivate(link, true); err == nil {
 		t.Fatal("symlink accepted")
 	}

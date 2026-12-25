@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestProtectedFileRestoresIdentityAfterRuntimeLoss(t *testing.T) {
@@ -81,9 +83,7 @@ func TestLinuxPrivatePathsRejectLinkedParents(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := filepath.Join(root, "redirect")
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Symlink(t, target, link)
 	if err := WritePrivate(filepath.Join(link, "secret"), []byte("synthetic")); !errors.Is(err, ErrDenied) {
 		t.Fatal("linked parent accepted", err)
 	}

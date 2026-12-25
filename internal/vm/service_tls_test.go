@@ -11,6 +11,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestGenerateServiceTLSMaterialCreatesVerifiedHostCertificate(t *testing.T) {
@@ -53,7 +55,7 @@ func TestGenerateServiceTLSMaterialCreatesVerifiedHostCertificate(t *testing.T) 
 }
 
 func TestSaveServiceTLSCAUsesPrivateLocalPermissions(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	if err := saveServiceTLSCA("vm-alpha", "certificate"); err != nil {
 		t.Fatalf("saveServiceTLSCA() error = %v", err)
 	}
@@ -61,7 +63,7 @@ func TestSaveServiceTLSCAUsesPrivateLocalPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat(CA) error = %v", err)
 	}
-	if got := info.Mode().Perm(); got != 0o600 {
+	if got := info.Mode().Perm(); !testenv.HasMode(ServiceTLSCAPath("vm-alpha"), info, 0o600) {
 		t.Fatalf("CA mode = %o, want 600", got)
 	}
 }

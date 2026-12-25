@@ -19,6 +19,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func uploadFixture(t *testing.T) string {
@@ -83,9 +84,7 @@ func TestUploadSkillValidation(t *testing.T) {
 	if err := validateUploadSkill(p, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("/outside", filepath.Join(p, "linked")); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Symlink(t, "/outside", filepath.Join(p, "linked"))
 	if err := validateUploadSkill(p, true); err == nil {
 		t.Fatal("accepted symlink")
 	}
@@ -156,10 +155,7 @@ func TestSandboxUploadJSONAndWorkspace(t *testing.T) {
 
 // Exercise the actual Python probe against packages with and without a loader.
 func TestNativeSkillsProbeLayouts(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is required to test the native path probe")
-	}
+	python := testenv.Python(t)
 	for _, layout := range []string{"adjacent-without-loader", "loader-override", "loader-environment", "unprepared"} {
 		t.Run(layout, func(t *testing.T) {
 			testNativeSkillsProbeLayout(t, python, layout)
@@ -284,10 +280,7 @@ func TestReservedCodexSkillRejectedBeforeRuntime(t *testing.T) {
 }
 
 func TestUploadDestinationProbe(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 required")
-	}
+	python := testenv.Python(t)
 	for _, tc := range []struct {
 		name, destination, existing string
 		directory, blocked          bool
@@ -321,7 +314,7 @@ func testUploadDestinationProbe(t *testing.T, python, destination, existing stri
 	case "directory":
 		err = os.Mkdir(p, 0755)
 	case "symlink":
-		err = os.Symlink("missing", p)
+		testenv.Symlink(t, "missing", p)
 	}
 	if err != nil {
 		t.Fatal(err)

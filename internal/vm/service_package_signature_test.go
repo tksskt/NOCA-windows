@@ -23,6 +23,8 @@ import (
 
 	"github.com/NVIDIA/NOCA/security"
 	"golang.org/x/crypto/ssh"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 // This deterministic key is only for synthetic test packages. It is not a release key.
@@ -261,9 +263,7 @@ func mutateSignedServiceFixture(t *testing.T, kind string, ref *ServicePackageRe
 		if err := os.Rename(manifest, manifest+".target"); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(manifest+".target", manifest); err != nil {
-			t.Fatal(err)
-		}
+		testenv.Symlink(t, manifest+".target", manifest)
 	default:
 		t.Fatalf("unknown fixture mutation %s", kind)
 	}
@@ -506,7 +506,7 @@ func assertVerifiedServiceCache(t *testing.T, ref ServicePackageRef) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info.Mode().Perm() != 0o600 {
+		if !testenv.HasMode(path, info, 0o600) {
 			t.Fatalf("cache permissions = %o", info.Mode().Perm())
 		}
 	}

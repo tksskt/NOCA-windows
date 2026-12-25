@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 var liveTestHome, _ = os.UserHomeDir()
@@ -29,7 +31,7 @@ func TestLiveServiceLifecycle(t *testing.T) {
 	if id == "" {
 		t.Skip("set NOCA_LIFECYCLE_TEST_VM to authorize a live lifecycle test")
 	}
-	t.Setenv("HOME", liveTestHome)
+	testenv.SetHome(t, liveTestHome)
 	home := liveTestHome
 	store := NewStore(filepath.Join(home, ".noca", "vms.yaml"))
 	v, e := store.Get(id)
@@ -447,7 +449,7 @@ func liveTestRecord(t *testing.T) Record {
 	if id == "" {
 		t.Skip("live VM opt in")
 	}
-	t.Setenv("HOME", liveTestHome)
+	testenv.SetHome(t, liveTestHome)
 	v, err := NewStore(filepath.Join(liveTestHome, ".noca", "vms.yaml")).Get(id)
 	if err != nil {
 		t.Fatal(err)

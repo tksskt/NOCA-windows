@@ -20,9 +20,12 @@ import (
 	"time"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestManagedSSHBaselineParsesWithOpenSSH(t *testing.T) {
+	testenv.Unix(t, "the managed SSH server runs on a Linux target")
 	sshd, err := exec.LookPath("sshd")
 	if err != nil {
 		if _, err := os.Stat("/usr/sbin/sshd"); err != nil {
@@ -60,7 +63,7 @@ func TestManagedSSHBaselineParsesWithOpenSSH(t *testing.T) {
 }
 
 func TestSSHInspectNegotiatesManagedBaselineWithoutRemoteCommands(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	signer := testSSHSigner(t)
 	host, port := startInspectSSHServer(t, signer)
 	if err := TrustHostKey(host, port, signer.PublicKey()); err != nil {
@@ -85,7 +88,7 @@ func TestSSHInspectNegotiatesManagedBaselineWithoutRemoteCommands(t *testing.T) 
 }
 
 func TestSSHInspectRejectsUnexpectedPinnedHostKey(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	host, port := startInspectSSHServer(t, testSSHSigner(t))
 	if err := TrustHostKey(host, port, testSSHSigner(t).PublicKey()); err != nil {
 		t.Fatal(err)
@@ -118,7 +121,7 @@ func TestManagedSSHBaselineRejectsNonAEADCipher(t *testing.T) {
 }
 
 func TestTrustHostKeyValidatesAddresses(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	key := testSSHSigner(t).PublicKey()
 	for _, host := range []string{"", "vm\nother", "*.example", "vm,other", "|1|hash", "[::1]"} {
 		if err := TrustHostKey(host, 22, key); err == nil {
@@ -236,7 +239,7 @@ func TestSSHInspectHonorsCancelledContext(t *testing.T) {
 }
 
 func TestSSHInspectPrefersPinnedKeyOnMultiKeyServer(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)

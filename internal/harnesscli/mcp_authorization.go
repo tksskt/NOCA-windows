@@ -10,11 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path"
 	"path/filepath"
 	"time"
 
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/mcpbroker"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
 	"github.com/gofrs/flock"
@@ -238,7 +238,7 @@ func (c *Client) launchWithBroker(ctx context.Context, target, taskID, runsDir s
 	}
 	// A linked VM needs a broker even before the user registers any MCP
 	// servers, so the registry directory may not exist on the first launch.
-	if err := os.MkdirAll(filepath.Dir(c.MCPBroker.Registry), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(c.MCPBroker.Registry)); err != nil {
 		return 0, true, fmt.Errorf("prepare MCP runtime launch lock: %w", err)
 	}
 	lock := flock.New(c.MCPBroker.Registry+".launch.lock", flock.SetPermissions(0o600))

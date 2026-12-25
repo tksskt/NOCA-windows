@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
 )
@@ -108,7 +109,7 @@ func callbackAddress(hostname string, remote net.Addr) string {
 }
 
 func ensureKnownHostsStore(path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(path)); err != nil {
 		return err
 	}
 
@@ -119,7 +120,7 @@ func ensureKnownHostsStore(path string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Chmod(path, 0o600)
+	return hostfs.Secure(path, 0o600)
 }
 
 func appendKnownHost(path, address string, key ssh.PublicKey) error {
@@ -132,5 +133,5 @@ func appendKnownHost(path, address string, key ssh.PublicKey) error {
 	if _, err := fmt.Fprintln(f, knownhosts.Line([]string{address}, key)); err != nil {
 		return err
 	}
-	return f.Chmod(0o600)
+	return hostfs.SecureFile(f, 0o600)
 }

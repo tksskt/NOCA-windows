@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestServiceTokenVerifiers(t *testing.T) {
@@ -111,9 +113,7 @@ func assertUnsafeVerifierFilesRejected(t *testing.T, ctx context.Context, i Remo
 	if err := os.Rename(filename, filename+".original"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filename+".original", filename); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Symlink(t, filename+".original", filename)
 	if err := i.writeSecureVerifier(ctx, nil, stage, "unsafe"); err == nil {
 		t.Fatal("followed a credential symlink")
 	}
@@ -142,9 +142,7 @@ func assertUnsafeVerifierFilesRejected(t *testing.T, ctx context.Context, i Remo
 		t.Fatal("could not create missing verifier", err)
 	}
 	linked := filepath.Join(t.TempDir(), "linked-stage")
-	if err := os.Symlink(stage, linked); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Symlink(t, stage, linked)
 	if err := i.writeSecureVerifier(ctx, nil, linked, "unsafe"); err == nil {
 		t.Fatal("followed a linked parent directory")
 	}

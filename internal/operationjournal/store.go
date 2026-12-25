@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 type Store struct {
@@ -74,7 +76,7 @@ func (s Store) Load(resourceKind, resourceID string) (Record, error) {
 	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
 		return Record{}, errors.New("operation record must be a regular file")
 	}
-	if info.Mode().Perm()&0o077 != 0 {
+	if !hostfs.Private(path, info) {
 		return Record{}, errors.New("operation record permissions are too broad")
 	}
 	data, err := os.ReadFile(path)
@@ -145,7 +147,7 @@ func (s Store) Remove(resourceKind, resourceID, expectedOperationID string) erro
 	if err := os.Remove(path); err != nil {
 		return err
 	}
-	return syncDirectory(filepath.Dir(path))
+	return hostfs.SyncDir(filepath.Dir(path))
 }
 
 func durableCreate(path string, data []byte, mode os.FileMode) error {
@@ -161,7 +163,7 @@ func durableCreate(path string, data []byte, mode os.FileMode) error {
 	if err := os.Link(temporary, path); err != nil {
 		return err
 	}
-	return syncDirectory(dir)
+	return hostfs.SyncDir(dir)
 }
 
 func durableWrite(path string, data []byte, mode os.FileMode) error {
@@ -177,7 +179,7 @@ func durableWrite(path string, data []byte, mode os.FileMode) error {
 	if err := os.Rename(temporary, path); err != nil {
 		return err
 	}
-	return syncDirectory(dir)
+	return hostfs.SyncDir(dir)
 }
 
 func writeTemporary(dir, pattern string, data []byte, mode os.FileMode) (string, error) {
@@ -186,7 +188,7 @@ func writeTemporary(dir, pattern string, data []byte, mode os.FileMode) (string,
 		return "", err
 	}
 	temporary := file.Name()
-	if err := file.Chmod(mode); err != nil {
+	if err := hostfs.SecureFile(file, mode); err != nil {
 		_ = file.Close()
 		_ = os.Remove(temporary)
 		return "", err
@@ -209,7 +211,7 @@ func writeTemporary(dir, pattern string, data []byte, mode os.FileMode) (string,
 }
 
 func ensureDirectory(path string) error {
-	if err := os.MkdirAll(path, 0o700); err != nil {
+	if err := hostfs.MkdirAll(path); err != nil {
 		return err
 	}
 	info, err := os.Lstat(path)
@@ -219,7 +221,7 @@ func ensureDirectory(path string) error {
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return errors.New("operation journal path must be a directory")
 	}
-	return os.Chmod(path, 0o700)
+	return hostfs.Secure(path, 0o700)
 }
 
 func validateDirectory(path string) error {
@@ -230,17 +232,8 @@ func validateDirectory(path string) error {
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return errors.New("operation journal path must be a directory")
 	}
-	if info.Mode().Perm()&0o077 != 0 {
+	if !hostfs.Private(path, info) {
 		return errors.New("operation journal directory permissions are too broad")
 	}
 	return nil
-}
-
-func syncDirectory(path string) error {
-	directory, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = directory.Close() }()
-	return directory.Sync()
 }

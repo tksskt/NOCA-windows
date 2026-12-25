@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/NVIDIA/NOCA/internal/credentials"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -98,10 +99,10 @@ func Save(path string, cfg Config) error {
 }
 
 func writePrivateFile(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(path)); err != nil {
 		return err
 	}
-	if err := os.Chmod(filepath.Dir(path), 0o700); err != nil {
+	if err := hostfs.Secure(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".guardrail-*")
@@ -110,7 +111,7 @@ func writePrivateFile(path string, data []byte) error {
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
 	defer func() { _ = tmp.Close() }()
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := hostfs.SecureFile(tmp, 0o600); err != nil {
 		return err
 	}
 	if _, err := tmp.Write(data); err != nil {

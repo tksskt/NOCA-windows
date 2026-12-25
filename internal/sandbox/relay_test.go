@@ -8,11 +8,12 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/NVIDIA/NOCA/internal/vm"
 )
 
 func TestLinkReconcilesRelayAfterConfiguration(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewStore(filepath.Join(t.TempDir(), "sandboxes.yaml"))
 	machines := vm.NewFileStore(filepath.Join(t.TempDir(), "vms.yaml"))
 	if err := store.UpsertSandbox(Record{ID: "sandbox", AgentRuntime: sandboxpkg.RuntimeNative, OpenShellObjectID: "instance"}); err != nil {

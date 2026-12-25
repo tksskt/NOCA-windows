@@ -20,6 +20,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/managedgateway"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 // TestLiveGatewayRestartPreservesSandbox is intentionally excluded from the
@@ -39,7 +40,7 @@ func TestLiveGatewayRestartPreservesSandbox(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 11*time.Minute)
 	defer cancel()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("AWS_ENV", "1")
 

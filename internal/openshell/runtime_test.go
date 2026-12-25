@@ -23,6 +23,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/buildinfo"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 type recordingWriter struct {
@@ -89,7 +90,8 @@ func TestResolveRuntimeRejectsUnsupportedPlatform(t *testing.T) {
 }
 
 func TestEnsureBinaryDownloadsVerifiesAndExtracts(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
+	testenv.SetHome(t, t.TempDir())
 
 	archive := makeArchive(t, "openshell", versionedScript("printf binary"))
 	checksum := sha256.Sum256(archive)
@@ -147,7 +149,7 @@ func TestEnsureBinaryDownloadsVerifiesAndExtracts(t *testing.T) {
 }
 
 func TestEnsureBinaryFailsChecksumMismatch(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	archive := makeArchive(t, "openshell", versionedScript("printf binary"))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -187,7 +189,8 @@ func TestEnsureBinaryFailsChecksumMismatch(t *testing.T) {
 }
 
 func TestEnsureBinaryReusesCachedBinary(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
+	testenv.SetHome(t, t.TempDir())
 	dir := filepath.Join(os.Getenv("HOME"), ".noca", "openshell", Version, "darwin-arm64")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatalf("MkdirAll() error = %v", err)
@@ -212,7 +215,8 @@ func TestEnsureBinaryReusesCachedBinary(t *testing.T) {
 }
 
 func TestEnsureBinaryPreservesCacheWhenVersionProbeTimesOut(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
+	testenv.SetHome(t, t.TempDir())
 	platform := "probe-timeout"
 	dir := filepath.Join(os.Getenv("HOME"), ".noca", "openshell", Version, platform)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -243,7 +247,8 @@ func TestEnsureBinaryPreservesCacheWhenVersionProbeTimesOut(t *testing.T) {
 }
 
 func TestCreateOwnedSandboxExplicitlyUsesDefaultWorkspace(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
+	testenv.SetHome(t, t.TempDir())
 	t.Setenv("NEMOCLAW_OPENSHELL_BIN", "")
 	argsPath := filepath.Join(t.TempDir(), "args")
 	t.Setenv("ARGS_FILE", argsPath)
@@ -323,7 +328,8 @@ esac
 }
 
 func TestRunStreamsAndCapturesOutput(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
+	testenv.SetHome(t, t.TempDir())
 	cacheDir := filepath.Join(os.Getenv("HOME"), ".noca", "openshell", Version, "darwin-arm64")
 	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll() error = %v", err)
@@ -361,7 +367,8 @@ func TestRunStreamsAndCapturesOutput(t *testing.T) {
 }
 
 func TestRunDoesNotAttachStdinForNonInteractiveCommands(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
+	testenv.SetHome(t, t.TempDir())
 	cacheDir := filepath.Join(os.Getenv("HOME"), ".noca", "openshell", Version, "darwin-arm64")
 	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll() error = %v", err)
@@ -390,7 +397,8 @@ func TestRunDoesNotAttachStdinForNonInteractiveCommands(t *testing.T) {
 }
 
 func TestRunAttachesStdinForSandboxConnect(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
+	testenv.SetHome(t, t.TempDir())
 	cacheDir := filepath.Join(os.Getenv("HOME"), ".noca", "openshell", Version, "darwin-arm64")
 	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll() error = %v", err)
@@ -419,7 +427,8 @@ func TestRunAttachesStdinForSandboxConnect(t *testing.T) {
 }
 
 func TestIsSandboxReadyUsesQuietStructuredGet(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
+	testenv.SetHome(t, t.TempDir())
 	cacheDir := filepath.Join(os.Getenv("HOME"), ".noca", "openshell", Version, "darwin-arm64")
 	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll() error = %v", err)
@@ -481,6 +490,7 @@ func versionedScript(body string) string {
 }
 
 func TestDeletionPollingCapturesOutput(t *testing.T) {
+	testenv.Unix(t, "the stand-in OpenShell is a shell script")
 	for _, message := range []string{"sandbox not found", "TLS certificate file not found"} {
 		t.Run(message, func(t *testing.T) { checkDeletionPollingOutput(t, message) })
 	}
@@ -488,7 +498,7 @@ func TestDeletionPollingCapturesOutput(t *testing.T) {
 
 func checkDeletionPollingOutput(t *testing.T, message string) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	dir := filepath.Join(os.Getenv("HOME"), ".noca", "openshell", Version, "darwin-arm64")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)

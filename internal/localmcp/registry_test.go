@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestLoadRegistryMissingFileReturnsInitializedEmptyRegistry(t *testing.T) {
@@ -114,6 +116,10 @@ func TestSaveRegistryUses0600AndAtomicReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat() before error = %v", err)
 	}
+	// Windows reads the file identity only when it is first compared.
+	if !os.SameFile(before, before) {
+		t.Fatal("file identity is unavailable")
+	}
 
 	reg := Registry{Servers: map[string]RegistryServer{}}
 	if err := SaveRegistry(path, reg); err != nil {
@@ -126,7 +132,7 @@ func TestSaveRegistryUses0600AndAtomicReplacement(t *testing.T) {
 	if os.SameFile(before, after) {
 		t.Fatal("SaveRegistry() overwrote existing file in place, want atomic replacement")
 	}
-	if got := after.Mode().Perm(); got != 0o600 {
+	if got := after.Mode().Perm(); !testenv.HasMode(path, after, 0o600) {
 		t.Fatalf("mode = %o, want 0600", got)
 	}
 }

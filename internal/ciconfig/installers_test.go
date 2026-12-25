@@ -17,6 +17,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 type installerFixture struct {
@@ -79,7 +81,7 @@ func runInstallerFixture(t *testing.T, fixture installerFixture, version, outcom
 	checksums := fmt.Sprintf("%x  %s\n", sha256.Sum256(archive), archiveName)
 	server := httptest.NewServer(installerHandler(archiveName, archive, checksums, outcome, version))
 	defer server.Close()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv(fixture.baseEnv, server.URL)
 	t.Setenv(fixture.tagEnv, version)
 	t.Setenv("NOCA_INSTALL_DIR", filepath.Join(home, "bin"))

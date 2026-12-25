@@ -17,10 +17,11 @@ import (
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/guardrail"
 	"github.com/NVIDIA/NOCA/internal/router"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestGuardrailConfigureUpdatesRouterWithoutEnablingIt(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	installFakeDockerForCommand(t)
 	mgr := guardrailManager()
 	configPath := filepath.Join(mgr.Root, "config.yaml")
@@ -47,7 +48,7 @@ func TestGuardrailConfigureUpdatesRouterWithoutEnablingIt(t *testing.T) {
 		t.Fatalf("saved config = %+v", cfg)
 	}
 	keyPath := filepath.Join(mgr.Root, "api-key")
-	if info, err := os.Stat(keyPath); err != nil || info.Mode().Perm() != 0o600 {
+	if info, err := os.Stat(keyPath); err != nil || !testenv.HasMode(keyPath, info, 0o600) {
 		t.Fatalf("key file = %v, err = %v", info, err)
 	}
 	routerCfg, err := router.LoadConfig(config.RouterConfigPath())
@@ -60,7 +61,7 @@ func TestGuardrailConfigureUpdatesRouterWithoutEnablingIt(t *testing.T) {
 }
 
 func TestGuardrailConfigureRejectsNVIDIAEndpointWithoutV1(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	installFakeDockerForCommand(t)
 	mgr := guardrailManager()
 	path := filepath.Join(mgr.Root, "config.yaml")
@@ -79,7 +80,7 @@ func TestGuardrailConfigureRejectsNVIDIAEndpointWithoutV1(t *testing.T) {
 }
 
 func TestGuardrailDisablePreservesSettingsAndEnableRequiresRunningService(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	path := config.RouterConfigPath()
 	routerCfg, err := router.LoadConfig(path)
 	if err != nil {
@@ -113,7 +114,7 @@ func TestGuardrailDisablePreservesSettingsAndEnableRequiresRunningService(t *tes
 }
 
 func TestGuardrailCommandsToggleRouterPolicy(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	t.Setenv("NVIDIA_API_KEY", "test-key")
 	installFakeDockerForCommand(t)
 	mgr := guardrailManager()

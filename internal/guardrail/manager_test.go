@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestManagedServerStartStatusStop(t *testing.T) {
@@ -249,7 +251,7 @@ func TestSetupFilesAndSavedKeyStayPrivate(t *testing.T) {
 func assertMode(t *testing.T, path string, mode os.FileMode) {
 	t.Helper()
 	info, err := os.Stat(path)
-	if err != nil || info.Mode().Perm() != mode {
+	if err != nil || !testenv.HasMode(path, info, mode) {
 		t.Fatalf("path %s: info=%v err=%v, want mode=%o", path, info, err, mode)
 	}
 }

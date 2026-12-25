@@ -16,6 +16,8 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 const macOSPermissionsNotice = "macOS permissions required: enable Screen Recording and Accessibility for the installed computer_controller (computer-interaction-service in older packages) in System Settings > Privacy & Security, then restart services. Run as the logged-in desktop user with an unlocked Aqua session; install Chrome/Chromium."
@@ -145,7 +147,7 @@ func writeLocalServiceText(ctx context.Context, _ sshClient, destination, conten
 
 func writeLocalServiceFile(destination string, content io.Reader, mode os.FileMode) error {
 	destination = filepath.FromSlash(destination)
-	if err := os.MkdirAll(filepath.Dir(destination), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(destination)); err != nil {
 		return err
 	}
 	file, err := os.CreateTemp(filepath.Dir(destination), ".noca-upload-*")
@@ -153,7 +155,7 @@ func writeLocalServiceFile(destination string, content io.Reader, mode os.FileMo
 		return err
 	}
 	defer func() { _ = os.Remove(file.Name()) }()
-	if err := file.Chmod(mode); err != nil {
+	if err := hostfs.SecureFile(file, mode); err != nil {
 		_ = file.Close()
 		return err
 	}

@@ -10,6 +10,8 @@ import (
 	"runtime"
 
 	"github.com/gofrs/flock"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 func NewLock(path string) (*flock.Flock, error) {
@@ -25,7 +27,7 @@ func NewLock(path string) (*flock.Flock, error) {
 	if err != nil || !info.Mode().IsRegular() || !ownedByUser(path, info) {
 		return nil, ErrDenied
 	}
-	if err := file.Chmod(0o600); err != nil {
+	if err := hostfs.SecureFile(file, 0o600); err != nil {
 		return nil, ErrDenied
 	}
 	return flock.New(path, flock.SetPermissions(0o600), flock.SetFlag(os.O_RDWR|os.O_CREATE|noFollow)), nil
@@ -64,14 +66,14 @@ func EnsureDirectory(path string) error {
 	if err := validateParents(path); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(path, 0o700); err != nil {
+	if err := hostfs.MkdirAll(path); err != nil {
 		return ErrDenied
 	}
 	info, err := os.Lstat(path)
 	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || !ownedByUser(path, info) {
 		return ErrDenied
 	}
-	if err := os.Chmod(path, 0o700); err != nil {
+	if err := hostfs.Secure(path, 0o700); err != nil {
 		return ErrDenied
 	}
 	return nil
@@ -102,10 +104,10 @@ func readOwnedFile(path string, tighten, private bool, limit int64) ([]byte, err
 		return nil, ErrDenied
 	}
 	if tighten {
-		if err := f.Chmod(0o600); err != nil {
+		if err := hostfs.SecureFile(f, 0o600); err != nil {
 			return nil, ErrDenied
 		}
-	} else if private && runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
+	} else if private && !hostfs.Private(path, info) {
 		return nil, ErrDenied
 	}
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
@@ -133,7 +135,7 @@ func WritePrivate(path string, data []byte) error {
 	}
 	defer func() { _ = os.Remove(f.Name()) }()
 	defer func() { _ = f.Close() }()
-	if err := f.Chmod(0o600); err != nil {
+	if err := hostfs.SecureFile(f, 0o600); err != nil {
 		return ErrDenied
 	}
 	if _, err := f.Write(data); err != nil {
@@ -148,12 +150,7 @@ func WritePrivate(path string, data []byte) error {
 	if err := os.Rename(f.Name(), path); err != nil {
 		return ErrUnavailable
 	}
-	parent, err := os.Open(dir)
-	if err != nil {
-		return ErrUnavailable
-	}
-	defer func() { _ = parent.Close() }()
-	if err := parent.Sync(); err != nil {
+	if err := hostfs.SyncDir(dir); err != nil {
 		return ErrUnavailable
 	}
 	return nil

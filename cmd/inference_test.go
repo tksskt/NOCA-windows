@@ -16,6 +16,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/router"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 // seedRouterConfig points the config dir at a temp HOME and writes a router
@@ -23,7 +24,7 @@ import (
 func seedRouterConfig(t *testing.T, routes map[string]router.Route) string {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	cfgPath := filepath.Join(home, ".noca", "router.yaml")
 	cfg := router.Config{
@@ -162,7 +163,7 @@ func TestRouterRouteUpdateAliasCollisionIsRejected(t *testing.T) {
 }
 
 func TestRouterProbeUsesManagedSandboxScope(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	stubManagedGatewayManifest(t)
 	if err := sandbox.NewStore(config.SandboxesPath()).UpsertSandbox(sandbox.Record{ID: "probe", Mode: "managed", Workspace: "other"}); err != nil {
 		t.Fatal(err)
@@ -206,7 +207,7 @@ func TestRouterProbeUsesManagedSandboxScope(t *testing.T) {
 }
 
 func TestRouterProbeRejectsBindingDriftBeforeStartingRouter(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	stubManagedGatewayManifest(t)
 	if err := sandbox.NewStore(config.SandboxesPath()).UpsertSandbox(sandbox.Record{ID: "probe", Mode: "managed", GatewayName: "external", GatewayEndpoint: "https://external"}); err != nil {
 		t.Fatal(err)

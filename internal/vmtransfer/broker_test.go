@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 type localRemote struct{ failRename bool }
@@ -181,9 +183,7 @@ func TestRemoteSymlinkRejected(t *testing.T) {
 		t.Fatal(e)
 	}
 	outside := t.TempDir()
-	if e := os.Symlink(outside, filepath.Join(root, strings.Repeat("a", 64))); e != nil {
-		t.Fatal(e)
-	}
+	testenv.Symlink(t, outside, filepath.Join(root, strings.Repeat("a", 64)))
 	if _, e := upload(t, b, ID("scope", "link"), "escape", "x", false); e == nil {
 		t.Fatal("followed symlink")
 	}

@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/NVIDIA/NOCA/internal/credentials"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -341,7 +342,7 @@ func WriteYAML0600(path string, v any) error {
 		}
 	}()
 
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := hostfs.SecureFile(tmp, 0o600); err != nil {
 		return fmt.Errorf("chmod temporary YAML %q: %w", tmpPath, err)
 	}
 	if _, err := tmp.Write(data); err != nil {

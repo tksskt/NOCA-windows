@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/gofrs/flock"
 )
 
@@ -29,7 +30,7 @@ func InstallationID() (value string, returnErr error) {
 	} else if !os.IsNotExist(err) {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(path)); err != nil {
 		return "", err
 	}
 	lock := flock.New(config.InstallationIDLockPath(), flock.SetPermissions(0o600))
@@ -80,7 +81,7 @@ func ReadInstallationID() (string, error) {
 
 func atomicOwnerWrite(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := hostfs.MkdirAll(dir); err != nil {
 		return err
 	}
 	tmp, err := os.CreateTemp(dir, ".installation-id-*")
@@ -89,7 +90,7 @@ func atomicOwnerWrite(path string, data []byte) error {
 	}
 	name := tmp.Name()
 	defer func() { _ = os.Remove(name) }()
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := hostfs.SecureFile(tmp, 0o600); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -107,10 +108,5 @@ func atomicOwnerWrite(path string, data []byte) error {
 	if err := os.Rename(name, path); err != nil {
 		return err
 	}
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = d.Close() }()
-	return d.Sync()
+	return hostfs.SyncDir(dir)
 }

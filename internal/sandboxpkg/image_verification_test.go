@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/NVIDIA/NOCA/security"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 const signedTestDigest = "sha256:2f742a09baa7b33c765b466cb492ca5ac7f4a0f7dfd85b67f6a8325382a5e544"
@@ -73,7 +75,7 @@ func assertVerificationKey(t *testing.T, key string) {
 		t.Fatalf("verification key is not embedded public key: %v", err)
 	}
 	info, err := os.Stat(key)
-	if err != nil || info.Mode().Perm() != 0o600 {
+	if err != nil || !testenv.HasMode(key, info, 0o600) {
 		t.Fatalf("verification key mode: %v", err)
 	}
 }

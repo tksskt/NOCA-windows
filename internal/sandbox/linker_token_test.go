@@ -13,6 +13,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/credentials"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/NVIDIA/NOCA/internal/vm"
 )
 
@@ -95,7 +96,7 @@ func TestLinkerDeliversTokenFromHostWithProtectedStore(t *testing.T) {
 
 func protectedLinkStores(t *testing.T) (*Store, *vm.Store) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	root := t.TempDir()
 	sandboxes := NewStore(filepath.Join(root, "sandboxes.yaml"))
 	if err := sandboxes.UpsertSandbox(Record{AgentRuntime: sandboxpkg.RuntimeNative, ID: "sbx", OpenShellObjectID: "object"}); err != nil {

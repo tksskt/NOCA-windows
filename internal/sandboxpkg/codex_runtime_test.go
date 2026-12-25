@@ -6,9 +6,12 @@ package sandboxpkg
 import (
 	"os/exec"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestCodexSignalAdapterPreservesChildCleanup(t *testing.T) {
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 	const script = `import runpy, signal
 adapt=runpy.run_path('assets/prepare_codex_runtime.py')['adapt']
 source='''def stop(process, child, force):

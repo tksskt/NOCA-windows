@@ -70,7 +70,7 @@ noca agent-skill uninstall [flags]
 
 ## credentials
 
-Manage Linux saved credentials and explicit migration
+Manage saved credentials and explicit migration
 
 ```text
 noca credentials [command]
@@ -92,7 +92,7 @@ noca credentials configure [flags]
 
 | Option | Meaning and default |
 | --- | --- |
-| `--backend string` | secret-service or systemd; existing stores cannot be silently switched (default "secret-service") |
+| `--backend string` | secret-service, systemd or dpapi (Windows); existing stores cannot be silently switched (default "secret-service"; "dpapi" on Windows) |
 | `--root string` | Credential metadata root (never contains plaintext secrets) (default "~/.noca") |
 
 ### credentials delete

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/NVIDIA/NOCA/internal/strutil"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestMain(m *testing.M) {
@@ -22,7 +23,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
-	if err := os.Setenv("HOME", home); err != nil {
+	if err := errors.Join(os.Setenv("HOME", home), os.Setenv("USERPROFILE", home)); err != nil {
 		panic(err)
 	}
 	code := m.Run()
@@ -102,7 +103,7 @@ func assertMultipassNoVNCURL(t *testing.T, got string) {
 }
 
 func TestManagerCreatePersistsValidatedMultipassVM(t *testing.T) {
-	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+	testenv.SetTemp(t, filepath.Join(t.TempDir(), "missing"))
 	store := NewFileStore(filepath.Join(t.TempDir(), "vms.yaml"))
 	mp := &fakeMultipass{
 		info: MultipassInfo{IPv4: "192.168.64.8"},
@@ -1183,7 +1184,7 @@ func TestManagerAddBYOVMUsesProvidedAddressWithoutMultipass(t *testing.T) {
 }
 
 func TestManagerAddBYOVMEnablesTLSForCapableServicePackage(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := NewFileStore(filepath.Join(t.TempDir(), "vms.yaml"))
 	installer := &fakeServiceInstaller{}
 	manager := &Manager{

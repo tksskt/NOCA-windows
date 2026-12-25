@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 // ProtectFile preserves an application's required key pathname as a symlink to
@@ -45,12 +47,7 @@ func (s *Store) ProtectFile(ctx context.Context, path, family, resource string) 
 	if err := os.Rename(temporary, path); err != nil {
 		return ErrDenied
 	}
-	parent, err := os.Open(dir)
-	if err != nil {
-		return ErrDenied
-	}
-	defer func() { _ = parent.Close() }()
-	return parent.Sync()
+	return hostfs.SyncDir(dir)
 }
 
 func (s *Store) ReleaseProtectedFile(path string) error {

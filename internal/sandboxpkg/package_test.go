@@ -16,6 +16,8 @@ import (
 	"testing"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestEmbeddedFilesRejectsObsoleteRuntime(t *testing.T) {
@@ -27,7 +29,7 @@ func TestEmbeddedFilesRejectsObsoleteRuntime(t *testing.T) {
 }
 
 func TestEnsureExtractedWritesEmbeddedPackage(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	manager := NewManager()
 	pkg, err := manager.EnsureExtracted(PackageConfig{})
@@ -150,7 +152,7 @@ func TestExplicitCodexDigestRetainsProviderConfiguration(t *testing.T) {
 }
 
 func TestEnsureExtractedHashMatchesDirectory(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	manager := NewManager()
 	pkg, err := manager.EnsureExtracted(PackageConfig{})
@@ -169,7 +171,7 @@ func TestEnsureExtractedHashMatchesDirectory(t *testing.T) {
 }
 
 func TestEmbeddedFilesIncludeRuntimeEnv(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{
 		SandboxName: "sbx_123",
@@ -203,7 +205,7 @@ func TestEmbeddedFilesIncludeRuntimeEnv(t *testing.T) {
 }
 
 func TestEmbeddedFilesIncludeConfigToml(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{})
 	if err != nil {
@@ -222,7 +224,7 @@ func TestEmbeddedFilesIncludeConfigToml(t *testing.T) {
 }
 
 func TestEmbeddedPolicyAllowsBroadFilesystemAndScopedNetworkBinaryAccess(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{})
 	if err != nil {
@@ -269,7 +271,7 @@ func TestEmbeddedPolicyOmitsDefaultLocalMCP(t *testing.T) {
 }
 
 func TestEmbeddedDockerfileUsesDefaultBaseImage(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{})
 	if err != nil {
@@ -286,7 +288,7 @@ func TestEmbeddedDockerfileUsesDefaultBaseImage(t *testing.T) {
 }
 
 func TestEmbeddedDockerfileUsesCodexBaseImageWhenConfigured(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{BaseImage: CodexSandboxBaseImage})
 	if err != nil {
@@ -303,7 +305,7 @@ func TestEmbeddedDockerfileUsesCodexBaseImageWhenConfigured(t *testing.T) {
 }
 
 func TestEmbeddedDockerfileUsesAWSBaseImageWhenConfigured(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{BaseImage: AWSSandboxBaseImage})
 	if err != nil {
@@ -320,7 +322,7 @@ func TestEmbeddedDockerfileUsesAWSBaseImageWhenConfigured(t *testing.T) {
 }
 
 func TestEmbeddedFilesIncludeCodexConfigWhenConfigured(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{BaseImage: CodexSandboxBaseImage})
 	if err != nil {
@@ -343,7 +345,7 @@ func TestEmbeddedFilesIncludeCodexConfigWhenConfigured(t *testing.T) {
 }
 
 func TestCodexProviderKeyComesFromMainConfig(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{BaseImage: CodexSandboxBaseImage})
 	if err != nil {
@@ -357,7 +359,7 @@ func TestCodexProviderKeyComesFromMainConfig(t *testing.T) {
 }
 
 func TestEmbeddedConfigDefaultsParserThroughRouter(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{})
 	if err != nil {
@@ -811,7 +813,7 @@ func TestImageRegistry(t *testing.T) {
 }
 
 func TestEmbeddedFilesDoNotIncludeLocalExecutables(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	files, err := EmbeddedFiles(PackageConfig{})
 	if err != nil {
@@ -830,7 +832,7 @@ func TestEmbeddedFilesDoNotIncludeLocalExecutables(t *testing.T) {
 }
 
 func TestEnsureExtractedReusesSameHashAcrossSandboxNames(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	manager := NewManager()
 	first, err := manager.EnsureExtracted(PackageConfig{SandboxName: "sbx_one"})

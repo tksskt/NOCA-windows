@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestRouterConfigPath(t *testing.T) {
@@ -47,7 +49,7 @@ func TestRouterLogPath(t *testing.T) {
 
 func TestKnownHostsPath(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	got := KnownHostsPath()
 	want := filepath.Join(home, ".noca", "known_hosts")
@@ -58,7 +60,7 @@ func TestKnownHostsPath(t *testing.T) {
 
 func TestVMsPath(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	got := VMsPath()
 	want := filepath.Join(home, ".noca", "vms.yaml")
@@ -69,7 +71,7 @@ func TestVMsPath(t *testing.T) {
 
 func TestCredentialsPath(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	got := CredentialsPath()
 	want := filepath.Join(home, ".noca", "credentials.json")
@@ -80,7 +82,7 @@ func TestCredentialsPath(t *testing.T) {
 
 func TestServicePackagesCacheDir(t *testing.T) {
 	tmpHome := t.TempDir()
-	t.Setenv("HOME", tmpHome)
+	testenv.SetHome(t, tmpHome)
 
 	got := ServicePackagesCacheDir()
 	want := filepath.Join(tmpHome, ".noca", "cache", "services")
@@ -91,7 +93,7 @@ func TestServicePackagesCacheDir(t *testing.T) {
 
 func TestMCPPaths(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 
 	tests := []struct {
 		name string
@@ -112,7 +114,7 @@ func TestMCPPaths(t *testing.T) {
 
 func TestOperationsDir(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	if got, want := OperationsDir(), filepath.Join(home, ".noca", "operations"); got != want {
 		t.Fatalf("OperationsDir() = %q, want %q", got, want)
 	}

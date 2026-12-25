@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/gofrs/flock"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 // RecordInput records only a successful public sandbox upload, never a path
@@ -24,7 +26,7 @@ func RecordInput(directory, instance, destination, source string, sourceDirector
 	if sourceDirectory || strings.HasSuffix(destination, "/") || path.Dir(destination) == "/" {
 		root = path.Join(destination, filepath.Base(source))
 	}
-	if err := os.MkdirAll(directory, 0700); err != nil {
+	if err := hostfs.MkdirAll(directory); err != nil {
 		return err
 	}
 	filename := filepath.Join(directory, "inputs-"+ID(instance, "inputs")+".json")
@@ -69,7 +71,7 @@ func readInputs(filename string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+	if !info.Mode().IsRegular() || !hostfs.Private(filename, info) {
 		return nil, os.ErrPermission
 	}
 	data, err := os.ReadFile(filename)

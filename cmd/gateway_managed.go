@@ -17,6 +17,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/credentials"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/managedgateway"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
@@ -80,7 +81,7 @@ type liveSandboxIdentity struct {
 }
 
 func withGatewayMutation(ctx context.Context, fn func() error) error {
-	if err := os.MkdirAll(config.OpenShellRootDir(), 0o700); err != nil {
+	if err := hostfs.MkdirAll(config.OpenShellRootDir()); err != nil {
 		return err
 	}
 	lock := flock.New(config.OpenShellMutationLockPath(), flock.SetPermissions(0o600))

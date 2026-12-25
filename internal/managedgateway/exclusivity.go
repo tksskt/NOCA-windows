@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 const (
@@ -575,7 +577,7 @@ func installManagedLink(path, target, root string) error {
 	if !containedPath(root, target) {
 		return fmt.Errorf("service definition %s is outside managed root", target)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(path)); err != nil {
 		return err
 	}
 	current, err := os.Readlink(path)

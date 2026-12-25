@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // Pure-Go driver keeps release builds CGO-free.
@@ -44,7 +45,11 @@ func OpenLedger(ctx context.Context, registry string) (*Ledger, error) {
 	if err = ensureLedgerFiles(path); err != nil {
 		return nil, err
 	}
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "_pragma=busy_timeout(10000)&_pragma=secure_delete(ON)"}
+	uriPath := filepath.ToSlash(path)
+	if filepath.VolumeName(path) != "" && !strings.HasPrefix(uriPath, "/") {
+		uriPath = "/" + uriPath // SQLite reads file://C:/ as a host name.
+	}
+	u := url.URL{Scheme: "file", Path: uriPath, RawQuery: "_pragma=busy_timeout(10000)&_pragma=secure_delete(ON)"}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err

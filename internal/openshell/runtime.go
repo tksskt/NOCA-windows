@@ -27,6 +27,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/buildinfo"
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
 )
 
@@ -154,7 +155,7 @@ func (r *Runtime) prepareBinaryCache() (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	if err := os.Chmod(cacheDir, 0o700); err != nil {
+	if err := hostfs.Secure(cacheDir, 0o700); err != nil {
 		return "", "", err
 	}
 	return cacheDir, filepath.Join(cacheDir, "openshell"), nil
@@ -213,7 +214,7 @@ func (r *Runtime) downloadBinary(ctx context.Context, cacheDir string) error {
 	if err := extractBinary(archiveBytes, cacheDir); err != nil {
 		return err
 	}
-	if err := os.Chmod(filepath.Join(cacheDir, "openshell"), 0o700); err != nil {
+	if err := hostfs.Secure(filepath.Join(cacheDir, "openshell"), 0o700); err != nil {
 		return fmt.Errorf("chmod OpenShell binary: %w", err)
 	}
 	return nil
@@ -302,7 +303,7 @@ func (r *Runtime) installComponentOverride(ctx context.Context, cacheDir, path, 
 
 func (r *Runtime) validateCachedComponent(ctx context.Context, path, binaryName string, probeOnHost bool) (bool, error) {
 	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+	if err != nil || !hostfs.Executable(info) {
 		return false, nil
 	}
 	if probeOnHost {
@@ -396,7 +397,7 @@ func writeAtomicFile(path string, data []byte, mode os.FileMode) error {
 	}
 	tmp := f.Name()
 	defer func() { _ = os.Remove(tmp) }()
-	if err := f.Chmod(mode); err != nil {
+	if err := hostfs.SecureFile(f, mode); err != nil {
 		_ = f.Close()
 		return err
 	}
@@ -414,12 +415,7 @@ func writeAtomicFile(path string, data []byte, mode os.FileMode) error {
 	if err := os.Rename(tmp, path); err != nil {
 		return err
 	}
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = d.Close() }()
-	return d.Sync()
+	return hostfs.SyncDir(dir)
 }
 
 func installCacheSymlink(cacheDir, binaryPath, target string) error {
@@ -441,12 +437,7 @@ func installCacheSymlink(cacheDir, binaryPath, target string) error {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("install OpenShell binary link: %w", err)
 	}
-	dir, err := os.Open(cacheDir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = dir.Close() }()
-	return dir.Sync()
+	return hostfs.SyncDir(cacheDir)
 }
 
 func discoverExternalBinary(ctx context.Context, version, cachePath string, probeTimeout time.Duration) string {
@@ -473,7 +464,7 @@ func discoverExternalBinary(ctx context.Context, version, cachePath string, prob
 		}
 		seen[resolved] = true
 		info, err := os.Stat(resolved)
-		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
+		if err != nil || !hostfs.Executable(info) {
 			continue
 		}
 		err = binaryReportsVersionWithTimeout(ctx, resolved, version, probeTimeout)
@@ -860,7 +851,7 @@ func writeArchiveBinary(reader io.Reader, dstDir string) (string, error) {
 		return "", fmt.Errorf("create OpenShell binary: %w", err)
 	}
 	tmp := file.Name()
-	if err := file.Chmod(0o755); err != nil {
+	if err := hostfs.SecureFile(file, 0o755); err != nil {
 		_ = file.Close()
 		return tmp, err
 	}
@@ -879,12 +870,7 @@ func writeArchiveBinary(reader io.Reader, dstDir string) (string, error) {
 }
 
 func syncDirectory(path string) error {
-	dir, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = dir.Close() }()
-	return dir.Sync()
+	return hostfs.SyncDir(path)
 }
 
 func (r *Runtime) runCommand(ctx context.Context, binary string, args ...string) (Result, error) {

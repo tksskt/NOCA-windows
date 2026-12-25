@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 type testPayload struct {
@@ -57,17 +59,14 @@ func assertJournalPermissions(t *testing.T, path string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := info.Mode().Perm(); got != 0o600 {
+	if got := info.Mode().Perm(); !testenv.HasMode(path, info, 0o600) {
 		t.Fatalf("record mode = %#o, want 0600", got)
-	}
-	if got := info.Mode().Perm(); got&0o077 != 0 {
-		t.Fatalf("record mode is too broad: %#o", got)
 	}
 	directoryInfo, err := os.Stat(filepath.Dir(path))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := directoryInfo.Mode().Perm(); got != 0o700 {
+	if got := directoryInfo.Mode().Perm(); !testenv.HasMode(filepath.Dir(path), directoryInfo, 0o700) {
 		t.Fatalf("journal directory mode = %#o, want 0700", got)
 	}
 }
@@ -190,9 +189,7 @@ func TestStoreRejectsOverlyBroadRecordPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(path, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Share(t, path)
 	if _, err := store.Load(record.Resource.Kind, record.Resource.ID); err == nil || !strings.Contains(err.Error(), "permissions") {
 		t.Fatalf("broad-permission error = %v", err)
 	}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/gofrs/flock"
 )
 
@@ -25,7 +26,7 @@ func TestMain(m *testing.M) {
 		_, _ = fmt.Fprintf(os.Stderr, "create sandbox test home: %v\n", err)
 		os.Exit(1)
 	}
-	if err := os.Setenv("HOME", home); err != nil {
+	if err := errors.Join(os.Setenv("HOME", home), os.Setenv("USERPROFILE", home)); err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "set sandbox test home: %v\n", err)
 		_ = os.RemoveAll(home)
 		os.Exit(1)
@@ -36,7 +37,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestWithSandboxPolicyLockSerializesSameSandboxAndAllowsDifferentSandboxes(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	holderCtx, cancelHolder := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancelHolder()
@@ -102,7 +103,7 @@ func TestWithSandboxPolicyLockSerializesSameSandboxAndAllowsDifferentSandboxes(t
 }
 
 func TestWithSandboxPolicyLockCanceledWaitDoesNotExecuteCallback(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	holderCtx, cancelHolder := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancelHolder()
@@ -157,7 +158,7 @@ func TestWithSandboxPolicyLockCanceledWaitDoesNotExecuteCallback(t *testing.T) {
 }
 
 func TestWithSandboxPolicyLockWaitsForExternalFlock(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	lockPath := sandboxPolicyLockPath("sbx-external")
 	if err := os.MkdirAll(filepath.Dir(lockPath), 0o700); err != nil {
@@ -196,7 +197,7 @@ func TestWithSandboxPolicyLockWaitsForExternalFlock(t *testing.T) {
 }
 
 func TestSandboxPolicyLockUsesPrivateHashedPathAndPermissions(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	rawSandboxID := "../../sandbox/with credentials=distinctive-secret"
 	lockPath := sandboxPolicyLockPath(rawSandboxID)
 	wantDir := filepath.Join(config.Dir(), "policy-locks")
@@ -215,7 +216,7 @@ func TestSandboxPolicyLockUsesPrivateHashedPathAndPermissions(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if got := lockInfo.Mode().Perm(); got != 0o600 {
+		if got := lockInfo.Mode().Perm(); !testenv.HasMode(lockPath, lockInfo, 0o600) {
 			t.Fatalf("lock file mode = %#o, want 0600", got)
 		}
 		return nil
@@ -227,7 +228,7 @@ func TestSandboxPolicyLockUsesPrivateHashedPathAndPermissions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat(lock directory) error = %v", err)
 	}
-	if got := dirInfo.Mode().Perm(); got != 0o700 {
+	if got := dirInfo.Mode().Perm(); !testenv.HasMode(wantDir, dirInfo, 0o700) {
 		t.Fatalf("lock directory mode = %#o, want 0700", got)
 	}
 }

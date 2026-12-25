@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 const (
@@ -136,19 +137,19 @@ func saveServiceTLSCA(vmID, certificate string) error {
 		return fmt.Errorf("service TLS CA certificate is required")
 	}
 	path := ServiceTLSCAPath(vmID)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(path)); err != nil {
 		return fmt.Errorf("create service TLS CA directory: %w", err)
 	}
-	if err := os.Chmod(config.ServiceTLSDir(), 0o700); err != nil {
+	if err := hostfs.Secure(config.ServiceTLSDir(), 0o700); err != nil {
 		return fmt.Errorf("protect service TLS directory: %w", err)
 	}
-	if err := os.Chmod(filepath.Dir(path), 0o700); err != nil {
+	if err := hostfs.Secure(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("protect VM service TLS directory: %w", err)
 	}
 	if err := writeAtomicPrivateFile(path, []byte(certificate), "service TLS CA certificate"); err != nil {
 		return fmt.Errorf("save service TLS CA certificate: %w", err)
 	}
-	return os.Chmod(path, 0o600)
+	return hostfs.Secure(path, 0o600)
 }
 
 func deleteServiceTLSCA(vmID string) error {

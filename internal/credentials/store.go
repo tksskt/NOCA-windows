@@ -63,7 +63,7 @@ func ValidReference(ref string) bool { return referencePattern.MatchString(ref) 
 func (s *Store) Configure(ctx context.Context, backend string) (Config, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if backend != "secret-service" && backend != "systemd" {
+	if !knownBackend(backend) {
 		return Config{}, ErrUnsupported
 	}
 	if err := EnsureDirectory(s.Root); err != nil {
@@ -115,7 +115,7 @@ func (s *Store) Configuration() (Config, error) {
 	if _, err := hex.DecodeString(cfg.Namespace); err != nil {
 		return Config{}, ErrCorrupt
 	}
-	if cfg.Backend != "secret-service" && cfg.Backend != "systemd" {
+	if !knownBackend(cfg.Backend) {
 		return Config{}, ErrUnsupported
 	}
 	return cfg, nil
@@ -126,12 +126,12 @@ func (s *Store) configured(ctx context.Context, create bool) (Config, Backend, e
 	if errors.Is(err, ErrMissing) && create {
 		backend := s.Backend
 		if backend == nil {
-			backend = newSecretService()
+			backend = s.newBackend(DefaultBackend())
 		}
 		if err := backend.Probe(ctx); err != nil {
 			return Config{}, nil, err
 		}
-		cfg, err = s.Configure(ctx, "secret-service")
+		cfg, err = s.Configure(ctx, DefaultBackend())
 	}
 	if err != nil {
 		return Config{}, nil, err
@@ -139,14 +139,31 @@ func (s *Store) configured(ctx context.Context, create bool) (Config, Backend, e
 	if s.Backend != nil {
 		return cfg, s.Backend, nil
 	}
-	var backend Backend
-	switch cfg.Backend {
-	case "secret-service":
-		backend = newSecretService()
-	case "systemd":
-		backend = &systemdBackend{Root: filepath.Join(s.Root, "encrypted-credentials")}
+	return cfg, s.newBackend(cfg.Backend), nil
+}
+
+// DefaultBackend names the store used when the operator has not chosen one.
+func DefaultBackend() string {
+	if runtime.GOOS == "windows" {
+		return "dpapi"
 	}
-	return cfg, backend, nil
+	return "secret-service"
+}
+
+func knownBackend(name string) bool {
+	return name == "secret-service" || name == "systemd" || name == "dpapi"
+}
+
+func (s *Store) newBackend(name string) Backend {
+	root := filepath.Join(s.Root, "encrypted-credentials")
+	switch name {
+	case "systemd":
+		return &systemdBackend{Root: root}
+	case "dpapi":
+		return &dpapiBackend{Root: root}
+	default:
+		return newSecretService()
+	}
 }
 
 func (s *Store) Create(ctx context.Context, family, resource string, value []byte) (string, error) {
@@ -238,10 +255,10 @@ func randomID() (string, error) {
 	return hex.EncodeToString(value[:]), err
 }
 
-// Enabled is true by default on Linux. An explicit configured store also enables
+// Enabled is true by default on Linux and Windows. An explicit configured store also enables
 // references on other hosts; there is no implicit plaintext backend.
 func Enabled(root string) bool {
-	if runtime.GOOS == "linux" {
+	if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
 		return true
 	}
 	_, err := os.Lstat(filepath.Join(root, "credential-store.json"))

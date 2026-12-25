@@ -16,11 +16,13 @@ import (
 	"testing"
 
 	"golang.org/x/crypto/ssh"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestDesktopDiagnosticsPreserveFailureEvidence(t *testing.T) {
 	tmpDir := t.TempDir()
-	t.Setenv("TMPDIR", tmpDir)
+	testenv.SetTemp(t, tmpDir)
 	t.Setenv("TMP", tmpDir)
 	t.Setenv("TEMP", tmpDir)
 	cause := errors.New("exit status 100")
@@ -64,7 +66,7 @@ func desktopFailureLogPath(t *testing.T, err error) string {
 
 func TestDesktopDiagnosticsLogFailurePreservesCause(t *testing.T) {
 	tmpDir := filepath.Join(t.TempDir(), "missing")
-	t.Setenv("TMPDIR", tmpDir)
+	testenv.SetTemp(t, tmpDir)
 	t.Setenv("TMP", tmpDir)
 	t.Setenv("TEMP", tmpDir)
 	err := reportDesktopProvision(context.Background(), "apt failed", context.Canceled, nil)
@@ -140,7 +142,7 @@ func TestSSHDesktopFailuresRespectCredentialBoundary(t *testing.T) {
 func testSSHDesktopFailure(t *testing.T, stage string) {
 	t.Helper()
 	tmpDir := t.TempDir()
-	t.Setenv("TMPDIR", tmpDir)
+	testenv.SetTemp(t, tmpDir)
 	t.Setenv("TMP", tmpDir)
 	t.Setenv("TEMP", tmpDir)
 	const secret = "dummy-ssh-password"
@@ -213,7 +215,7 @@ func (m *failingDesktopMultipass) Delete(ctx context.Context, name string) error
 
 func TestManagerCreateKeepsDesktopFailureLogThroughCleanup(t *testing.T) {
 	tmpDir := t.TempDir()
-	t.Setenv("TMPDIR", tmpDir)
+	testenv.SetTemp(t, tmpDir)
 	t.Setenv("TMP", tmpDir)
 	t.Setenv("TEMP", tmpDir)
 	mp := &failingDesktopMultipass{t: t}

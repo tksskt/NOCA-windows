@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/NVIDIA/NOCA/internal/localmcp"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/spf13/cobra"
 )
 
@@ -49,7 +50,7 @@ func TestGenericMCPRegistrationLifecycle(t *testing.T) {
 		t.Fatal("missing header reference")
 	}
 	info, _ := os.Stat(path)
-	if info.Mode().Perm() != 0o600 {
+	if !testenv.HasMode(path, info, 0o600) {
 		t.Fatal(info.Mode())
 	}
 	out, err := runMCPTestCommand(t, newMCPListCommand(), path)

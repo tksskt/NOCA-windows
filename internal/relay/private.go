@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/NVIDIA/NOCA/internal/credentials"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/gofrs/flock"
 )
 
@@ -38,7 +39,7 @@ func PrivateDir(path string) error {
 	if err := RejectLinks(path); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(path, 0o700); err != nil {
+	if err := hostfs.MkdirAll(path); err != nil {
 		return err
 	}
 	if err := restrictDirectory(path); err != nil {

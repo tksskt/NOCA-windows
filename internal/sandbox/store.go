@@ -21,6 +21,7 @@ import (
 	"github.com/gofrs/flock"
 	"go.yaml.in/yaml/v3"
 
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
 	"github.com/NVIDIA/NOCA/internal/tui"
@@ -275,7 +276,7 @@ func (s *Store) SaveRegistry(records []Record) error {
 }
 
 func (s *Store) saveRegistryLocked(records []Record) error {
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(s.path)); err != nil {
 		return fmt.Errorf("create sandbox registry directory: %w", err)
 	}
 
@@ -410,7 +411,7 @@ func (s *Store) updateRegistry(update func([]Record) ([]Record, error)) error {
 }
 
 func (s *Store) withRegistryLock(fn func() error) error {
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(s.path)); err != nil {
 		return fmt.Errorf("create sandbox registry directory: %w", err)
 	}
 

@@ -9,10 +9,11 @@ import (
 	"testing"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestTaskModelProfilesUseProviderTypesAndCurrentRoutes(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	profiles, err := taskModelProfiles()
 	if err != nil || profiles != nil {
 		t.Fatal("missing router should leave explicit profiles alone", err)
@@ -50,7 +51,7 @@ func TestTaskModelProfilesRejectsInvalidRouterConfig(t *testing.T) {
 		{"unknown capability", "type: openai", "capability: invalid"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("HOME", t.TempDir())
+			testenv.SetHome(t, t.TempDir())
 			if err := os.MkdirAll(config.Dir(), 0700); err != nil {
 				t.Fatal(err)
 			}

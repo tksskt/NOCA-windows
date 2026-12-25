@@ -20,6 +20,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/localmcp"
 	"github.com/NVIDIA/NOCA/internal/relay"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -189,9 +190,7 @@ func TestLinkedLedgerAndOversizedFramesAreRejected(t *testing.T) {
 		t.Skip("symlink creation requires a Windows privilege")
 	}
 	dir := fixtureDirectory(t)
-	if err := os.Symlink(fixtureDirectory(t), filepath.Join(dir, "relay-control")); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Symlink(t, fixtureDirectory(t), filepath.Join(dir, "relay-control"))
 	if _, err := openLedger(t.Context(), filepath.Join(dir, "servers.yaml")); err == nil {
 		t.Fatal("accepted linked ledger")
 	}

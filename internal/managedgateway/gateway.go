@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	urlpath "path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -29,6 +30,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/credentials"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 )
 
@@ -332,7 +334,7 @@ func (m Manifest) validateOwnedArtifacts() error {
 		return errors.New("incomplete managed gateway service identity")
 	}
 	dockerURL, err := url.Parse(m.DockerHost)
-	if err != nil || dockerURL.Scheme != "unix" || !filepath.IsAbs(dockerURL.Path) || strings.TrimSpace(m.DockerArchitecture) == "" {
+	if err != nil || dockerURL.Scheme != "unix" || !urlpath.IsAbs(dockerURL.Path) || strings.TrimSpace(m.DockerArchitecture) == "" {
 		return errors.New("invalid managed gateway Docker metadata")
 	}
 	return nil
@@ -497,7 +499,7 @@ func canonicalGatewayRoot(create bool) (string, error) {
 		return "", err
 	}
 	if create {
-		if err := os.MkdirAll(root, 0o700); err != nil {
+		if err := hostfs.MkdirAll(root); err != nil {
 			return "", err
 		}
 	}
@@ -554,10 +556,10 @@ func validHash(value string) bool {
 
 func AtomicWrite(path string, data []byte, mode os.FileMode) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := hostfs.MkdirAll(dir); err != nil {
 		return err
 	}
-	if err := os.Chmod(dir, 0o700); err != nil {
+	if err := hostfs.Secure(dir, 0o700); err != nil {
 		return err
 	}
 	f, err := os.CreateTemp(dir, ".gateway-*")
@@ -566,7 +568,7 @@ func AtomicWrite(path string, data []byte, mode os.FileMode) error {
 	}
 	tmp := f.Name()
 	defer func() { _ = os.Remove(tmp) }()
-	if err := f.Chmod(mode); err != nil {
+	if err := hostfs.SecureFile(f, mode); err != nil {
 		_ = f.Close()
 		return err
 	}
@@ -584,12 +586,7 @@ func AtomicWrite(path string, data []byte, mode os.FileMode) error {
 	if err := os.Rename(tmp, path); err != nil {
 		return err
 	}
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = d.Close() }()
-	return d.Sync()
+	return hostfs.SyncDir(dir)
 }
 
 // AtomicCreate publishes a fully written file only if the destination does not
@@ -597,10 +594,10 @@ func AtomicWrite(path string, data []byte, mode os.FileMode) error {
 // without exposing a partially written destination after a crash.
 func AtomicCreate(path string, data []byte, mode os.FileMode) error {
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := hostfs.MkdirAll(dir); err != nil {
 		return err
 	}
-	if err := os.Chmod(dir, 0o700); err != nil {
+	if err := hostfs.Secure(dir, 0o700); err != nil {
 		return err
 	}
 	f, err := os.CreateTemp(dir, ".gateway-create-*")
@@ -609,7 +606,7 @@ func AtomicCreate(path string, data []byte, mode os.FileMode) error {
 	}
 	tmp := f.Name()
 	defer func() { _ = os.Remove(tmp) }()
-	if err := f.Chmod(mode); err != nil {
+	if err := hostfs.SecureFile(f, mode); err != nil {
 		_ = f.Close()
 		return err
 	}
@@ -630,12 +627,7 @@ func AtomicCreate(path string, data []byte, mode os.FileMode) error {
 	if err := os.Remove(tmp); err != nil {
 		return err
 	}
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = d.Close() }()
-	return d.Sync()
+	return hostfs.SyncDir(dir)
 }
 
 func HashFile(path string) (string, error) {
@@ -653,10 +645,10 @@ func DockerHost() (string, error) {
 		raw = "unix:///var/run/docker.sock"
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Scheme != "unix" || !filepath.IsAbs(u.Path) {
+	if err != nil || u.Scheme != "unix" || !urlpath.IsAbs(u.Path) {
 		return "", errors.New("DOCKER_HOST must be an absolute unix:// endpoint")
 	}
-	return "unix://" + filepath.Clean(u.Path), nil
+	return "unix://" + urlpath.Clean(u.Path), nil
 }
 
 func AllocatePort() (int, error) {
@@ -808,7 +800,7 @@ func persistLegacyGeneratedCredentials(ctx context.Context, value Manifest, boot
 	if err := os.RemoveAll(value.JWTDir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(value.TLSDir, 0o700); err != nil {
+	if err := hostfs.MkdirAll(value.TLSDir); err != nil {
 		return err
 	}
 	for _, name := range []string{"server", "client"} {
@@ -864,7 +856,7 @@ func validateCredentialSet(ctx context.Context, value Manifest) error {
 		if err != nil || !info.Mode().IsRegular() {
 			return fmt.Errorf("gateway credential set is partial: %s is missing", path)
 		}
-		if privateFiles[path] && info.Mode().Perm()&0o077 != 0 {
+		if privateFiles[path] && !hostfs.Private(path, info) {
 			return fmt.Errorf("gateway private credential %s must not be group/world accessible", path)
 		}
 	}
@@ -980,7 +972,7 @@ func (m *Manager) planProvisioning(value Manifest) (provisioningPlan, error) {
 func ensureManagedDirectory(path string) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
-		if err := os.MkdirAll(path, 0o700); err != nil {
+		if err := hostfs.MkdirAll(path); err != nil {
 			return err
 		}
 		info, err = os.Lstat(path)
@@ -991,8 +983,8 @@ func ensureManagedDirectory(path string) error {
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return fmt.Errorf("managed gateway directory path is not a directory: %s", path)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
-		if err := os.Chmod(path, 0o700); err != nil {
+	if !hostfs.Private(path, info) {
+		if err := hostfs.Secure(path, 0o700); err != nil {
 			return fmt.Errorf("secure managed gateway directory %s: %w", path, err)
 		}
 	}
@@ -1007,7 +999,7 @@ func validatePlannedArtifact(artifact plannedGatewayArtifact) error {
 	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
 		return fmt.Errorf("managed gateway artifact is not a regular file: %s", artifact.Path)
 	}
-	if info.Mode().Perm()&0o077 != 0 {
+	if !hostfs.Private(artifact.Path, info) {
 		return fmt.Errorf("managed gateway artifact is group/world accessible: %s", artifact.Path)
 	}
 	got, err := HashFile(artifact.Path)
@@ -1681,7 +1673,7 @@ func launchStandaloneProcess(v *Manifest) (int, error) {
 		databasePath = filepath.Join(v.DataDir, gatewayDatabaseFilename)
 	}
 	logPath := filepath.Join(config.OpenShellGatewayDir(), "logs", "gateway.log")
-	if err := os.MkdirAll(filepath.Dir(logPath), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(logPath)); err != nil {
 		return 0, err
 	}
 	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)

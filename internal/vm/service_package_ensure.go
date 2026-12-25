@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 type servicePackageEnsureWorkflow struct {
@@ -184,7 +185,7 @@ func (w *servicePackageEnsureWorkflow) downloadPackage(ctx context.Context) erro
 
 func (w *servicePackageEnsureWorkflow) publishVerifiedPair(archivePath, manifestPath string) error {
 	for _, path := range []string{archivePath, manifestPath} {
-		if err := os.Chmod(path, 0o600); err != nil {
+		if err := hostfs.Secure(path, 0o600); err != nil {
 			return fmt.Errorf("protect verified service package: %w", err)
 		}
 	}

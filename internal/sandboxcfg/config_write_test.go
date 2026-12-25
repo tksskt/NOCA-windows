@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/NVIDIA/NOCA/internal/openshell"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 type configWriteRecorder struct{ args []string }
@@ -23,6 +24,7 @@ func (r *configWriteRecorder) Run(_ context.Context, args ...string) (openshell.
 }
 
 func TestConfigFieldWritersShareLockAndPreserveConcurrentChanges(t *testing.T) {
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 	python, err := exec.LookPath("python3")
 	if err != nil {
 		t.Skip("python3 is required")
@@ -83,6 +85,7 @@ assert p.stat().st_mode & 0o777==0o640
 }
 
 func TestFailedConfigFieldEditLeavesOriginalAndCleansTemporaryFiles(t *testing.T) {
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 	input := "[models.default]\nmodel = 'untouched'\n"
@@ -104,6 +107,7 @@ func TestFailedConfigFieldEditLeavesOriginalAndCleansTemporaryFiles(t *testing.T
 }
 
 func TestConfigReplacementLocksBeforeCheckingAndRejectsStaleWrite(t *testing.T) {
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 	python, err := exec.LookPath("python3")
 	if err != nil {
 		t.Skip("python3 is required for the workload script test")

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/NVIDIA/NOCA/internal/credentials"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -272,7 +273,7 @@ func writeAtomicPrivateFile(path string, data []byte, label string) error {
 		_ = os.Remove(tmpName)
 	}()
 
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := hostfs.SecureFile(tmp, 0o600); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("restrict temp %s permissions: %w", label, err)
 	}

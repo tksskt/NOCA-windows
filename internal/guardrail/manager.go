@@ -23,6 +23,7 @@ import (
 
 	guardrailassets "github.com/NVIDIA/NOCA/examples/guardrails"
 	"github.com/NVIDIA/NOCA/internal/credentials"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/systemcmd"
 )
 
@@ -101,10 +102,10 @@ func (m Manager) Setup(ctx context.Context, python string, out, errOut io.Writer
 	if err := dockerReady(ctx); err != nil {
 		return fmt.Errorf("docker is required for Guardrails setup: %w", err)
 	}
-	if err := os.MkdirAll(m.Root, 0o700); err != nil {
+	if err := hostfs.MkdirAll(m.Root); err != nil {
 		return fmt.Errorf("create guardrail directory: %w", err)
 	}
-	if err := os.Chmod(m.Root, 0o700); err != nil {
+	if err := hostfs.Secure(m.Root, 0o700); err != nil {
 		return fmt.Errorf("secure guardrail directory: %w", err)
 	}
 	if err := m.installPolicy(); err != nil {

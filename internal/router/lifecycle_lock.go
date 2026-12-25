@@ -7,17 +7,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/gofrs/flock"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 // Serialize start/stop across CLI processes. The child does not take this lock:
 // its parent holds it until the child has bound and published its own identity.
 func (s *Supervisor) withLifecycleLock(fn func() error) (result error) {
-	if err := os.MkdirAll(filepath.Dir(s.PIDPath), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(s.PIDPath)); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

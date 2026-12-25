@@ -9,11 +9,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
 	"github.com/gofrs/flock"
@@ -23,7 +23,7 @@ import (
 // change or task startup. The agent reads the file after the launcher returns.
 func lockSandboxModels(ctx context.Context, target string) (func(), error) {
 	dir := config.FilePath("model-locks")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := hostfs.MkdirAll(dir); err != nil {
 		return nil, fmt.Errorf("prepare sandbox model lock: %w", err)
 	}
 	name := fmt.Sprintf("%x.lock", sha256.Sum256([]byte(target)))

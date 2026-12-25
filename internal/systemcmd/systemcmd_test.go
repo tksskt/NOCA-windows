@@ -7,9 +7,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestLSOFPathUsesOnlyTrustedExecutableFiles(t *testing.T) {
+	testenv.Unix(t, "lsof is not used and files have no executable bit")
 	originalPaths := trustedLSOFPaths
 	t.Cleanup(func() { trustedLSOFPaths = originalPaths })
 

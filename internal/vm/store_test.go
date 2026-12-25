@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestStoreUpsertListGetDeleteRoundTrip(t *testing.T) {
@@ -292,7 +294,7 @@ func TestStoreSaveUsesRestrictivePermissions(t *testing.T) {
 		t.Fatalf("Stat() error = %v", err)
 	}
 
-	if got := info.Mode().Perm(); got != 0o600 {
+	if got := info.Mode().Perm(); !testenv.HasMode(path, info, 0o600) {
 		t.Fatalf("mode = %o, want 0600", got)
 	}
 }
@@ -401,7 +403,7 @@ func TestStoreLoadMigratesLegacyCredentials(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Stat(%s) error = %v", name, err)
 		}
-		if got := info.Mode().Perm(); got != want {
+		if got := info.Mode().Perm(); !testenv.HasMode(name, info, want) {
 			t.Fatalf("mode(%s) = %o, want %o", name, got, want)
 		}
 	}
@@ -473,7 +475,7 @@ func TestStoreLoadTightensExistingFilePermissions(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Stat(%s) error = %v", path, err)
 		}
-		if got := info.Mode().Perm(); got != 0o600 {
+		if got := info.Mode().Perm(); !testenv.HasMode(path, info, 0o600) {
 			t.Fatalf("mode(%s) = %o, want 0600", path, got)
 		}
 	}
@@ -538,21 +540,21 @@ func TestStoreSaveBootstrapsMissingDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Stat() error = %v", err)
 	}
-	if got := info.Mode().Perm(); got != 0o600 {
+	if got := info.Mode().Perm(); !testenv.HasMode(path, info, 0o600) {
 		t.Fatalf("mode = %o, want 0600", got)
 	}
 	dirInfo, err := os.Stat(filepath.Dir(path))
 	if err != nil {
 		t.Fatalf("Stat(directory) error = %v", err)
 	}
-	if got := dirInfo.Mode().Perm(); got != 0o700 {
+	if got := dirInfo.Mode().Perm(); !testenv.HasMode(filepath.Dir(path), dirInfo, 0o700) {
 		t.Fatalf("directory mode = %o, want 0700", got)
 	}
 	credentialsInfo, err := os.Stat(filepath.Join(filepath.Dir(path), "credentials.json"))
 	if err != nil {
 		t.Fatalf("Stat(credentials.json) error = %v", err)
 	}
-	if got := credentialsInfo.Mode().Perm(); got != 0o600 {
+	if got := credentialsInfo.Mode().Perm(); !testenv.HasMode(filepath.Join(filepath.Dir(path), "credentials.json"), credentialsInfo, 0o600) {
 		t.Fatalf("credentials mode = %o, want 0600", got)
 	}
 }
@@ -700,7 +702,7 @@ func TestStoreSaveTightensExistingPermissions(t *testing.T) {
 		t.Fatalf("Stat() error = %v", err)
 	}
 
-	if got := info.Mode().Perm(); got != 0o600 {
+	if got := info.Mode().Perm(); !testenv.HasMode(path, info, 0o600) {
 		t.Fatalf("mode = %o, want 0600", got)
 	}
 }

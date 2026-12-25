@@ -11,10 +11,11 @@ import (
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestSyncSkipsSandboxesWithoutManagedRelay(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	store := sandbox.NewStore(configPathSandboxes())
 	for _, record := range []sandbox.Record{
 		{ID: "unlinked", AgentRuntime: sandboxpkg.RuntimeNative},
@@ -37,7 +38,7 @@ func TestSyncSkipsSandboxesWithoutManagedRelay(t *testing.T) {
 }
 
 func TestRelayWatchIgnoresMCPChangesAndStopsOnlyDeletedSandbox(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	registry := config.MCPServersRegistryPath()
 	if err := os.MkdirAll(filepath.Dir(registry), 0700); err != nil {
 		t.Fatal(err)

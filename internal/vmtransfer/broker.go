@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 )
 
 type Request struct {
@@ -510,11 +512,11 @@ func writeChunk(f *os.File, offset int64, data []byte) error {
 }
 
 func (b *Broker) createTransferDirectory(id string) error {
-	if e := os.MkdirAll(b.Directory, 0o700); e != nil {
+	if e := hostfs.MkdirAll(b.Directory); e != nil {
 		return e
 	}
 	info, e := os.Lstat(b.Directory)
-	if e != nil || !info.IsDir() || info.Mode().Perm() != 0o700 {
+	if e != nil || !info.IsDir() || !hostfs.Private(b.Directory, info) {
 		return errors.New("transfer_store_unsafe")
 	}
 	if e = os.Mkdir(b.dir(id), 0o700); e != nil {

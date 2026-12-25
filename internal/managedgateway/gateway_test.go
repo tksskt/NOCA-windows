@@ -21,6 +21,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/openshell"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 type fakeStateInspector struct {
@@ -143,6 +144,7 @@ func TestStopAlreadyActuallyStoppedIsIdempotent(t *testing.T) {
 }
 
 func TestLinuxStandaloneFallbackCanStopRestartAndStartIdempotently(t *testing.T) {
+	testenv.NeedSymlinks(t)
 	manifest := testOwnedManifest(t, "linux")
 	manager, inspector, state := newStandaloneFallbackTestManager(t, &manifest)
 
@@ -259,7 +261,7 @@ func testOwnedManifest(t *testing.T, goos string) Manifest {
 	previous := credentialStorageEnabled
 	credentialStorageEnabled = func(string) bool { return false }
 	t.Cleanup(func() { credentialStorageEnabled = previous })
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	root := config.OpenShellGatewayDir()
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		t.Fatal(err)
@@ -441,7 +443,7 @@ func TestExistingStableLifecycleManifestsStillRoundTrip(t *testing.T) {
 
 func TestNewOwnedPersistsProvisioningManifestBeforeCredentialGeneration(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("DOCKER_HOST", "unix:///tmp/noca-test-docker.sock")
 	binDir := filepath.Join(home, "bin")
 	if err := os.MkdirAll(binDir, 0o700); err != nil {
@@ -486,6 +488,7 @@ func TestNewOwnedPersistsProvisioningManifestBeforeCredentialGeneration(t *testi
 }
 
 func TestNewOwnedResumesAfterArtifactCreationInterruptions(t *testing.T) {
+	testenv.NeedSymlinks(t)
 	for _, failAt := range []int{1, 2, 3} {
 		t.Run(fmt.Sprintf("artifact-%d", failAt), func(t *testing.T) {
 			testNewOwnedResumeAfterArtifactInterruption(t, failAt)
@@ -496,7 +499,7 @@ func TestNewOwnedResumesAfterArtifactCreationInterruptions(t *testing.T) {
 func testNewOwnedResumeAfterArtifactInterruption(t *testing.T, failAt int) {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("DOCKER_HOST", "unix:///tmp/noca-test-docker.sock")
 	runtime := artifactInterruptionRuntime(t, home)
 	inspector := &fakeStateInspector{alive: map[int]bool{}, processes: map[int]ProcessState{}}
@@ -614,7 +617,7 @@ func TestSaveNewDoesNotReplaceExistingManifest(t *testing.T) {
 }
 
 func TestPreflightNewRefusesManifestlessGatewayStateWithoutMutation(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	root, err := canonicalGatewayRoot(true)
 	if err != nil {
 		t.Fatal(err)
@@ -706,9 +709,7 @@ func TestLaunchdInventoryIncludesUnloadedManagedDefinition(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(manifest.ServiceFile, link); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Symlink(t, manifest.ServiceFile, link)
 	inspector := systemStateInspector{goos: "darwin", run: func(_ context.Context, name string, args, _ []string) ([]byte, error) {
 		if out, ok := gatewayReadCommandFixture(name, args); ok {
 			return out, nil
@@ -732,7 +733,7 @@ func TestLaunchdInventoryIncludesUnloadedManagedDefinition(t *testing.T) {
 }
 
 func TestSystemdInventoryFallsBackOnlyWhenUserManagerIsUnavailable(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	unavailable := systemStateInspector{goos: "linux", run: func(_ context.Context, command string, commandArgs, _ []string) ([]byte, error) {
 		if out, ok := gatewayReadCommandFixture(command, commandArgs); ok {
 			return out, nil
@@ -983,9 +984,7 @@ func TestRemoveServiceAcceptsUnloadedInstalledDefinitionThenRemovesLink(t *testi
 	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(manifest.ServiceFile, link); err != nil {
-		t.Fatal(err)
-	}
+	testenv.Symlink(t, manifest.ServiceFile, link)
 	inspector := &fakeStateInspector{services: []ServiceState{state}, alive: map[int]bool{}, processes: map[int]ProcessState{}}
 	manager := Manager{GOOS: "darwin", UID: 501, ServiceController: inspector, ProcessInspector: inspector, RunCommand: func(_ context.Context, command string, commandArgs, _ []string) ([]byte, error) {
 		if out, ok := gatewayReadCommandFixture(command, commandArgs); ok {
@@ -1035,6 +1034,7 @@ func TestStartRunningDeterministicServiceIsIdempotent(t *testing.T) {
 }
 
 func TestStartPersistsStartingBeforeServiceMutation(t *testing.T) {
+	testenv.NeedSymlinks(t)
 	manifest := testOwnedManifest(t, "darwin")
 	if err := Save(manifest); err != nil {
 		t.Fatal(err)
@@ -1091,6 +1091,7 @@ func TestStartResumesStartingWithRunningServiceWithoutDuplicateLaunch(t *testing
 }
 
 func TestStartResumesStartingWithStoppedServiceUsingOneLaunch(t *testing.T) {
+	testenv.NeedSymlinks(t)
 	manifest := testOwnedManifest(t, "darwin")
 	manifest.Lifecycle = LifecycleStarting
 	if err := Save(manifest); err != nil {
@@ -1164,6 +1165,7 @@ func TestStopPersistsStoppingBeforeServiceMutationAndResumes(t *testing.T) {
 }
 
 func TestStartRunningManifestWithMissingServiceRestarts(t *testing.T) {
+	testenv.NeedSymlinks(t)
 	manifest := testOwnedManifest(t, "darwin")
 	manifest.Lifecycle = LifecycleRunning
 	if err := Save(manifest); err != nil {
@@ -1375,6 +1377,7 @@ func standaloneCandidateProcesses(users []int, manifest Manifest) map[int]Proces
 }
 
 func TestStandaloneFallbackPersistsIdentityBeforeLaunching(t *testing.T) {
+	testenv.NeedSymlinks(t)
 	manifest := testOwnedManifest(t, "linux")
 	manifest.Lifecycle = LifecycleStopped
 	if err := Save(manifest); err != nil {
@@ -1411,6 +1414,7 @@ func TestStandaloneFallbackPersistsIdentityBeforeLaunching(t *testing.T) {
 }
 
 func TestStandaloneFallbackSaveFailurePreservesLoadablePreviousIdentity(t *testing.T) {
+	testenv.NeedSymlinks(t)
 	manifest := testOwnedManifest(t, "linux")
 	manifest.Lifecycle = LifecycleStopped
 	originalServiceFile := manifest.ServiceFile
@@ -1462,6 +1466,7 @@ func TestStandaloneFallbackSaveFailurePreservesLoadablePreviousIdentity(t *testi
 }
 
 func TestStartAndStopFinalSaveFailuresRetainTransitionalIntent(t *testing.T) {
+	testenv.NeedSymlinks(t)
 	t.Run("start", testStartFinalSaveFailure)
 	t.Run("stop", testStopFinalSaveFailure)
 }
@@ -1638,7 +1643,7 @@ func TestRenderEnvAllowsAuthenticatedSandboxCallbacks(t *testing.T) {
 }
 
 func TestRenderLaunchdServiceEscapesXMLValues(t *testing.T) {
-	t.Setenv("HOME", filepath.Join(t.TempDir(), "A&B <Test>"))
+	testenv.SetHome(t, filepath.Join(t.TempDir(), "A&B <Test>"))
 	root := config.OpenShellGatewayDir()
 	v := Manifest{
 		GatewayBinary: filepath.Join(root, `bin & <gateway>`),
@@ -1719,6 +1724,7 @@ func TestSecureSystemdServicePreservesV014LifecycleSettings(t *testing.T) {
 }
 
 func TestRenderEnvQuotesSpecialPaths(t *testing.T) {
+	testenv.Unix(t, "the environment file belongs to the systemd service")
 	v := Manifest{DockerHost: `unix:///tmp/docker socket`, ConfigPath: `/home/A B/gateway"config`, Port: 8080, DataDir: `/home/A B/data`}
 	got, err := renderEnv(v)
 	if err != nil {
@@ -1736,7 +1742,7 @@ func TestRenderEnvQuotesSpecialPaths(t *testing.T) {
 }
 
 func TestManifestRejectsUnknownFieldsAndEscapingOwnedPaths(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	root := config.OpenShellGatewayDir()
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		t.Fatal(err)
@@ -1749,7 +1755,8 @@ func TestManifestRejectsUnknownFieldsAndEscapingOwnedPaths(t *testing.T) {
 		t.Fatalf("Load() error = %v, want unknown-field rejection", err)
 	}
 	now := time.Now().UTC()
-	v := Manifest{SchemaVersion: SchemaVersion, Ownership: OwnershipOwned, Lifecycle: LifecycleRunning, OpenShellVersion: openshell.Version, Name: "noca-test", Endpoint: "https://127.0.0.1:8080", Port: 8080, CLIPath: "/tmp/openshell", CLIHash: strings.Repeat("a", 64), GatewayBinary: "/tmp/gateway", GatewayBinaryHash: strings.Repeat("b", 64), SupervisorBinary: filepath.Join(root, "openshell-sandbox"), SupervisorHash: strings.Repeat("e", 64), SupervisorImage: SupervisorImage, DockerHost: "unix:///var/run/docker.sock", DockerArchitecture: "amd64", ServiceManager: "launchd", ServiceIdentity: "com.nvidia.noca.openshell.test", ServiceFile: filepath.Join(root, "service", "gateway.plist"), ConfigPath: "/tmp/escape.toml", ConfigHash: strings.Repeat("c", 64), EnvPath: filepath.Join(root, "gateway.env"), EnvHash: strings.Repeat("d", 64), DataDir: filepath.Join(root, "data"), TLSDir: filepath.Join(root, "tls"), JWTDir: filepath.Join(root, "jwt"), CreatedAt: now, UpdatedAt: now}
+	outside := t.TempDir()
+	v := Manifest{SchemaVersion: SchemaVersion, Ownership: OwnershipOwned, Lifecycle: LifecycleRunning, OpenShellVersion: openshell.Version, Name: "noca-test", Endpoint: "https://127.0.0.1:8080", Port: 8080, CLIPath: filepath.Join(outside, "openshell"), CLIHash: strings.Repeat("a", 64), GatewayBinary: filepath.Join(outside, "gateway"), GatewayBinaryHash: strings.Repeat("b", 64), SupervisorBinary: filepath.Join(root, "openshell-sandbox"), SupervisorHash: strings.Repeat("e", 64), SupervisorImage: SupervisorImage, DockerHost: "unix:///var/run/docker.sock", DockerArchitecture: "amd64", ServiceManager: "launchd", ServiceIdentity: "com.nvidia.noca.openshell.test", ServiceFile: filepath.Join(root, "service", "gateway.plist"), ConfigPath: filepath.Join(outside, "escape.toml"), ConfigHash: strings.Repeat("c", 64), EnvPath: filepath.Join(root, "gateway.env"), EnvHash: strings.Repeat("d", 64), DataDir: filepath.Join(root, "data"), TLSDir: filepath.Join(root, "tls"), JWTDir: filepath.Join(root, "jwt"), CreatedAt: now, UpdatedAt: now}
 	if err := v.ValidateCompatible(); err == nil || !strings.Contains(err.Error(), "escapes") {
 		t.Fatalf("Validate() error = %v, want containment failure", err)
 	}
@@ -1795,15 +1802,13 @@ func TestCanonicalGatewayRootTreatsSymlinkedHomeAsSameRoot(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(realHome, ".noca", "openshell", "gateway"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(realHome, linkedHome); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("HOME", linkedHome)
+	testenv.Symlink(t, realHome, linkedHome)
+	testenv.SetHome(t, linkedHome)
 	linkedRoot, err := canonicalGatewayRoot(false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("HOME", realHome)
+	testenv.SetHome(t, realHome)
 	realRoot, err := canonicalGatewayRoot(false)
 	if err != nil {
 		t.Fatal(err)
@@ -1900,7 +1905,7 @@ func TestConfigurationPreflightFailureDoesNotLaunchGateway(t *testing.T) {
 }
 
 func TestSystemdUnitEnvironmentSupportsInspectionAndSpecialPaths(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	root := config.OpenShellGatewayDir()
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		t.Fatal(err)

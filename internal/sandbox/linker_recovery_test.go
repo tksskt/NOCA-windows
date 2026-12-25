@@ -16,6 +16,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxcfg"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/NVIDIA/NOCA/internal/vm"
 )
 
@@ -71,7 +72,7 @@ func (r *recoveryRuntime) Run(ctx context.Context, args ...string) (openshell.Re
 
 func recoveryFixture(t *testing.T, agentRuntime string) (*Linker, *recoveryRuntime) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	dir := t.TempDir()
 	lite := agentRuntime == "lite"
 	if lite {
@@ -110,6 +111,7 @@ func recoveryFixture(t *testing.T, agentRuntime string) (*Linker, *recoveryRunti
 }
 
 func TestRelinkRestoresCAAndConfigAfterMutationAndCancellation(t *testing.T) {
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 	for _, agentRuntime := range []string{sandboxpkg.RuntimeNative, "lite", sandboxpkg.RuntimeCodex} {
 		for _, stage := range []string{"upload", "config"} {
 			t.Run(agentRuntime+"/"+stage, func(t *testing.T) {
@@ -153,6 +155,7 @@ func testRelinkRecovery(t *testing.T, agentRuntime, stage string) {
 }
 
 func TestUnlinkReportsRecoveryFailureAndRestoresRecord(t *testing.T) {
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 	for _, stage := range []string{"config", "policy"} {
 		t.Run(stage, func(t *testing.T) {
 			linker, runtime := recoveryFixture(t, sandboxpkg.RuntimeCodex)

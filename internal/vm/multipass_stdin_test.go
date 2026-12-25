@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 type stdinCommandRunner struct {
@@ -136,7 +138,7 @@ func TestMultipassLaunchSubprocessReadsCloudInitUntilEOF(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("MULTIPASS_ARG_TRACE", argsPath)
 	t.Setenv("MULTIPASS_INPUT_TRACE", inputPath)
-	t.Setenv("TMPDIR", filepath.Join(dir, "missing"))
+	testenv.SetTemp(t, filepath.Join(dir, "missing"))
 	cloudInit, err := BuildCloudInit(CloudInitOptions{Username: "ubuntu"})
 	if err != nil {
 		t.Fatal(err)

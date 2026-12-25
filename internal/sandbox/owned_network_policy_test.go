@@ -13,6 +13,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/localmcp"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -100,7 +101,7 @@ func TestOwnedPolicyCompositionRelinkAndUnlink(t *testing.T) {
 }
 
 func TestRouterPolicyRepairPreservesVMAndMCPAndIsIdempotent(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	r := &policyMemoryRuntime{policy: `version: 1
 filesystem_policy: {read_only: [/usr]}
 network_policies:

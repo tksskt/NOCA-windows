@@ -13,10 +13,11 @@ import (
 	"time"
 
 	"github.com/NVIDIA/NOCA/internal/openshell"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestInstallationIDConcurrentFirstUseReturnsOnePersistentIdentity(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 
 	const callers = 64
 	start := make(chan struct{})
@@ -81,7 +82,7 @@ func (r *blockingOwnedRuntime) Run(_ context.Context, args ...string) (openshell
 }
 
 func TestCreateManagedPersistsCreatingIntentBeforeWaitingForReady(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	rt := &blockingOwnedRuntime{entered: entered, release: release}

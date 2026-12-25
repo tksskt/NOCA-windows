@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/NVIDIA/NOCA/internal/config"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/NVIDIA/NOCA/internal/vm"
 	"github.com/spf13/cobra"
 	"golang.org/x/crypto/ssh"
@@ -34,7 +35,7 @@ func testHostPublicKey(t *testing.T) []byte {
 }
 
 func TestVMTrustPinsOnePublicKeyAndRejectsReplacement(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testenv.SetHome(t, t.TempDir())
 	oldOutput := output
 	output = "json"
 	t.Cleanup(func() { output = oldOutput })

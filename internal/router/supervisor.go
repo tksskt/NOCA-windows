@@ -10,15 +10,12 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
-
-	"github.com/NVIDIA/NOCA/internal/systemcmd"
 )
 
 // Supervisor manages the lifecycle of the router daemon process.
@@ -80,8 +77,7 @@ func (s *Supervisor) stop() error {
 		return fmt.Errorf("read pid: %w", err)
 	}
 	if !s.IsOwnedRunning() {
-		proc, findErr := os.FindProcess(pid)
-		if findErr == nil && proc.Signal(syscall.Signal(0)) == nil {
+		if processAlive(pid) {
 			return fmt.Errorf("refusing to stop unverified router process %d", pid)
 		}
 		return os.Remove(s.PIDPath)
@@ -96,28 +92,23 @@ func (s *Supervisor) stop() error {
 	return nil
 }
 
-// killPID sends SIGTERM to a process and waits up to 5s for it to exit.
+// killPID asks a process to stop and waits up to 5s for it to exit.
 // Returns true if the process was found and signaled.
 func (s *Supervisor) killPID(pid int) bool {
-	proc, err := os.FindProcess(pid)
-	if err != nil {
-		return false
-	}
-
-	if err := proc.Signal(syscall.SIGTERM); err != nil {
+	if err := requestStop(pid); err != nil {
 		return false
 	}
 
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if err := proc.Signal(syscall.Signal(0)); err != nil {
+		if !processAlive(pid) {
 			return true // process exited
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 
 	// Force kill if still alive.
-	_ = proc.Signal(syscall.SIGKILL)
+	_ = forceStop(pid)
 	return true
 }
 
@@ -145,39 +136,30 @@ func (s *Supervisor) isNOCARouter() bool {
 }
 
 // findListenerPID finds the PID of the process with a LISTEN socket on the
-// router's port. Uses lsof with -sTCP:LISTEN to exclude clients that happen
-// to have connections involving this port number.
+// router's port.
 func (s *Supervisor) findListenerPID() (int, error) {
 	// Extract port from listen address.
 	port := s.ListenAddr
 	if idx := strings.LastIndex(port, ":"); idx >= 0 {
 		port = port[idx+1:]
 	}
+	return listenerPID(port)
+}
 
-	// -t: terse (PIDs only), -i :port: match port, -sTCP:LISTEN: LISTEN state only.
-	lsofPath, err := systemcmd.LSOFPath()
-	if err != nil {
-		return 0, err
-	}
-	out, err := exec.Command(lsofPath, "-t", "-i", ":"+port, "-sTCP:LISTEN").Output()
-	if err != nil {
-		return 0, err
-	}
+var errNoListener = errors.New("no LISTEN process found")
 
-	pidStr := strings.TrimSpace(string(out))
-	if pidStr == "" {
-		return 0, fmt.Errorf("no LISTEN process found on port %s", port)
+// singleListener rejects a port with several owners, because they cannot
+// establish one managed process identity.
+func singleListener(port string, pids []int) (int, error) {
+	if len(pids) == 0 {
+		return 0, fmt.Errorf("%w on port %s", errNoListener, port)
 	}
-
-	// Multiple owners cannot establish one managed process identity.
-	pids := strings.Fields(pidStr)
-	first := pids[0]
 	for _, pid := range pids[1:] {
-		if pid != first {
+		if pid != pids[0] {
 			return 0, fmt.Errorf("multiple listeners on port %s", port)
 		}
 	}
-	return strconv.Atoi(first)
+	return pids[0], nil
 }
 
 // Status returns a StatusInfo describing the current state of the daemon.
@@ -245,11 +227,24 @@ func (s *Supervisor) metricsURL() string {
 	if s.healthURL != "" {
 		return strings.TrimSuffix(s.healthURL, "/health") + "/metrics"
 	}
+	return s.localURL("/metrics")
+}
+
+// localURL addresses the listener on this host. A loopback address is used as
+// written, because resolving "localhost" can try the other IP version first and
+// use up part of the short client timeout.
+func (s *Supervisor) localURL(path string) string {
+	if host, port, err := net.SplitHostPort(s.ListenAddr); err == nil {
+		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+			return "http://" + net.JoinHostPort(host, port) + path
+		}
+	}
+	// Extract port from ListenAddr (handles both ":8090" and "0.0.0.0:8090").
 	port := s.ListenAddr
 	if idx := strings.LastIndex(port, ":"); idx >= 0 {
 		port = port[idx+1:]
 	}
-	return "http://localhost:" + port + "/metrics"
+	return "http://localhost:" + port + path
 }
 
 func (s *Supervisor) metricsClient() *http.Client {
@@ -284,6 +279,15 @@ func (s *Supervisor) ensureRunning() error {
 		return fmt.Errorf("router port %s is unavailable: %w", s.ListenAddr, err)
 	}
 	_ = ln.Close()
+	// Windows lets a specific address and a wildcard address share a port, so
+	// binding alone does not prove that the port is free there.
+	if runtime.GOOS == "windows" {
+		if pid, err := s.findListenerPID(); err == nil {
+			return fmt.Errorf("router port %s is unavailable: process %d listens on it", s.ListenAddr, pid)
+		} else if !errors.Is(err, errNoListener) {
+			return fmt.Errorf("router port %s is unavailable: %w", s.ListenAddr, err)
+		}
+	}
 
 	// Clean stale PID file if present.
 	if _, err := os.Stat(s.PIDPath); err == nil {
@@ -334,8 +338,19 @@ func (s *Supervisor) spawn() error {
 		}
 	}
 
+	// Every stream needs a real file: Windows would otherwise hand the child a
+	// handle to this process.
+	null, err := os.OpenFile(os.DevNull, os.O_RDWR, 0)
+	if err != nil {
+		return fmt.Errorf("open null device: %w", err)
+	}
+	defer func() { _ = null.Close() }()
+	output := null
+	if logFile != nil {
+		output = logFile
+	}
 	attr := &os.ProcAttr{
-		Files: []*os.File{nil, logFile, logFile},
+		Files: []*os.File{null, output, output},
 		Env:   os.Environ(),
 		Sys:   routerProcessAttributes(),
 	}
@@ -373,12 +388,7 @@ func (s *Supervisor) readPID() (int, error) {
 func (s *Supervisor) healthCheck() (*http.Response, error) {
 	url := s.healthURL
 	if url == "" {
-		// Extract port from ListenAddr (handles both ":8090" and "0.0.0.0:8090").
-		port := s.ListenAddr
-		if idx := strings.LastIndex(port, ":"); idx >= 0 {
-			port = port[idx+1:]
-		}
-		url = "http://localhost:" + port + "/health"
+		url = s.localURL("/health")
 	}
 	s.healthOnce.Do(func() {
 		s.healthClient = &http.Client{Timeout: 500 * time.Millisecond}

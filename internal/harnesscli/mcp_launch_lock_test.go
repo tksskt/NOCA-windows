@@ -13,6 +13,7 @@ import (
 	"github.com/NVIDIA/NOCA/internal/mcpbroker"
 	"github.com/NVIDIA/NOCA/internal/openshell"
 	"github.com/NVIDIA/NOCA/internal/sandboxpkg"
+	"github.com/NVIDIA/NOCA/internal/testenv"
 	"github.com/gofrs/flock"
 )
 
@@ -43,7 +44,7 @@ func TestFirstLinkedTaskCreatesPrivateLaunchLock(t *testing.T) {
 	}
 	for name, mode := range map[string]os.FileMode{filepath.Dir(registry): 0o700, registry + ".launch.lock": 0o600} {
 		info, err := os.Stat(name)
-		if err != nil || info.Mode().Perm() != mode {
+		if err != nil || !testenv.HasMode(name, info, mode) {
 			t.Fatalf("private launch state %s: info=%v err=%v", name, info, err)
 		}
 	}

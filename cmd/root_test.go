@@ -11,6 +11,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestRootCommandHasSubcommands(t *testing.T) {
@@ -180,7 +182,7 @@ func TestDefaultAPIKeyEnv(t *testing.T) {
 
 func TestInitConfigReadsNOCAHome(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testenv.SetHome(t, home)
 	t.Setenv("USERPROFILE", home)
 	oldCfgFile := cfgFile
 	cfgFile = ""

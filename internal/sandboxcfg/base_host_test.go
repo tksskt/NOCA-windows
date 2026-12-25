@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/NVIDIA/NOCA/internal/testenv"
 )
 
 func TestBuildServicesRewriteScriptAddsAuthFields(t *testing.T) {
@@ -270,6 +272,7 @@ func TestParserEnabledRewriteDisablesWithoutRemovingParserSection(t *testing.T) 
 
 func runParserRewriteScript(t *testing.T, input string, enabled bool) (string, string) {
 	t.Helper()
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 
 	tmp := t.TempDir()
 	configPath := filepath.Join(tmp, "config.toml")
@@ -298,6 +301,7 @@ func runToolServersRewriteScript(t *testing.T, input, host, authHeader, authToke
 
 func runRewriteScript(t *testing.T, input, script string) (string, string) {
 	t.Helper()
+	testenv.Unix(t, "this script runs inside the Linux sandbox")
 
 	tmp := t.TempDir()
 	configPath := filepath.Join(tmp, "config.toml")

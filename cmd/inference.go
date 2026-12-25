@@ -24,6 +24,7 @@ import (
 
 	"github.com/NVIDIA/NOCA/internal/config"
 	"github.com/NVIDIA/NOCA/internal/credentials"
+	"github.com/NVIDIA/NOCA/internal/hostfs"
 	"github.com/NVIDIA/NOCA/internal/inferenceendpoint"
 	"github.com/NVIDIA/NOCA/internal/router"
 	"github.com/NVIDIA/NOCA/internal/sandbox"
@@ -89,7 +90,7 @@ var routerStopCmd = &cobra.Command{
 		} else if !wasRunning {
 			_, _ = fmt.Println("Router is not running.")
 		} else {
-			_, _ = fmt.Println("Router may still be running — check with: lsof -ti :" + inferenceendpoint.Port)
+			_, _ = fmt.Println("Router may still be running — check with: " + router.ListenerHint(inferenceendpoint.Port))
 		}
 		return nil
 	},
@@ -711,7 +712,7 @@ func runRouterServer(ctx context.Context, cfgPath string) error {
 	// Foreground routers also publish ownership so probe/start/stop can verify
 	// this listener without adopting an arbitrary process on the fixed port.
 	pidPath := config.RouterPIDPath()
-	if err := os.MkdirAll(filepath.Dir(pidPath), 0o700); err != nil {
+	if err := hostfs.MkdirAll(filepath.Dir(pidPath)); err != nil {
 		return err
 	}
 	pid := strconv.Itoa(os.Getpid())
@@ -730,11 +731,17 @@ func runRouterServer(ctx context.Context, cfgPath string) error {
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGTERM, syscall.SIGINT)
 	defer signal.Stop(sigCh)
+	stopRequested, releaseStop, err := router.StopRequests()
+	if err != nil {
+		return fmt.Errorf("prepare router stop requests: %w", err)
+	}
+	defer releaseStop()
 	serveCtx, stopServing := context.WithCancel(ctx)
 	defer stopServing()
 	go func() {
 		select {
 		case <-sigCh:
+		case <-stopRequested:
 		case <-serveCtx.Done():
 		}
 		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
