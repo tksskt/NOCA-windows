@@ -68,7 +68,14 @@ PowerShell. Before you do:
 - The controllers listen on ports 8000 to 8002 on all addresses and require a token.
   If Windows Firewall asks, choose Cancel; sandboxes on this computer should not need
   the rule.
-- The first start downloads about 500 MB of Chromium to `C:\noca-browsers`.
+- An installed Chrome is used, with a profile of its own in `C:\noca-browsers`, so
+  your open windows and sign-ins stay apart. Without Chrome, the first start downloads
+  about 500 MB of Chromium to that folder.
+- To use another Chromium browser, set the environment variable
+  `BROWSER_EXECUTABLE_PATH` to its path and sign in to Windows again. Edge is not
+  chosen for you, because it signs in to a new profile with your Microsoft account.
+- The controller turns off parts of the browser's protection, such as certificate
+  checks. Do not sign in to accounts that matter to you there.
 - After a failed first installation, end the three `*_controller.exe` programs before
   you try again.
 
@@ -77,6 +84,21 @@ removes their scheduled task. Delete `C:\noca-browsers`, `%TEMP%\noca-services` 
 `%USERPROFILE%\.config\browseruse` yourself. The browser controller downloads a few
 browser extensions to the last one. Every stop also leaves about 115 MB in
 `%TEMP%\_MEI*` folders.
+
+### Give instructions on a screen
+
+`noca tui` opens a screen in the terminal where you choose a target, type a task and
+follow or stop it. Use Windows Terminal. In the older console window of a Japanese,
+Chinese or Korean Windows, symbols take two columns and lines wrap.
+
+Tasks started there wait for your approval of each command, and the screen cannot
+give it. Use a second terminal:
+
+```powershell
+noca task feedback list <sandbox> --task-id <task>
+noca task respond <sandbox> --task-id <task> --request-id <request> --decision approve
+noca task start <sandbox> --task-id <task>
+```
 
 ### Not available
 

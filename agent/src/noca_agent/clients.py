@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 """Concrete clients for the existing target services; no provisioning or retries."""
 
@@ -330,9 +331,18 @@ class ServiceClients:
                 "download_progress",
                 "downloads",
             )
-            result = await self.request(
-                "browser", "POST", routes[command][0], data=data, mutating=not readonly
-            )
+            result = None
+            if command == "content":
+                # The content route drops all text that is not ASCII, such as Japanese.
+                # The state has the same page text complete.
+                state = await self.request("browser", "POST", routes["state"][0], data=data)
+                page = state.get("result")
+                if isinstance(page, dict) and page.get("interactive_elements"):
+                    result = {"result": page["interactive_elements"]}
+            if result is None:
+                result = await self.request(
+                    "browser", "POST", routes[command][0], data=data, mutating=not readonly
+                )
         if command == "cleanup":
             self.browser_session_id = None
         return {"session_id": session, **result}

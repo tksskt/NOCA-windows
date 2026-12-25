@@ -1302,6 +1302,18 @@ set "NOCA_SERVICE_AUTH_TOKEN_FILE=%~dp0service-auth-token"
 set "NOCA_SERVICE_TLS_CERT_FILE=%~dp0service-tls\server-cert.pem"
 set "NOCA_SERVICE_TLS_KEY_FILE=%~dp0service-tls\server-key.pem"
 set "LOG_PATH=%~dp0noca-services.log"
+rem An installed Chrome saves the download of Chromium. A Chromium that is
+rem already there stays in use, because its profile can be newer. Edge is left
+rem out: it signs in to a new profile with the Microsoft account of Windows.
+if not defined NOCA_BROWSER_ROOT set "NOCA_BROWSER_ROOT=C:\noca-browsers"
+if not defined BROWSER_EXECUTABLE_PATH if not exist "%NOCA_BROWSER_ROOT%\chromium\chrome-win\chrome.exe" for %%B in (
+"%ProgramFiles%\Google\Chrome\Application\chrome.exe"
+"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
+"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"
+) do if not defined BROWSER_EXECUTABLE_PATH if exist %%B (
+set "BROWSER_EXECUTABLE_PATH=%%~B"
+if not defined BROWSER_USER_DATA_DIR set "BROWSER_USER_DATA_DIR=%NOCA_BROWSER_ROOT%\profile\chrome"
+)
 cd /d "%~dp0"
 set "EXIT_CODE=0"
 (

@@ -696,10 +696,16 @@ if ($ownedPids.Count -gt 0) {
 
 # Windows leaves the browser open when its controller ends. It would keep the
 # profile locked, so that no later browser session could start.
+# An installed Chrome or Edge can also be in use by the user: only the profile
+# of NOCA on its command line tells the two apart.
 $browserRoot = if ($env:NOCA_BROWSER_ROOT) { $env:NOCA_BROWSER_ROOT } else { 'C:\noca-browsers' }
 $browserFolder = [System.IO.Path]::GetFullPath((Join-Path $browserRoot 'chromium')) + '\'
-Get-CimInstance Win32_Process | Where-Object { ([string]$_.ExecutablePath).StartsWith($browserFolder, [System.StringComparison]::OrdinalIgnoreCase) } |
- ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+$profileOption = '--user-data-dir=' + [System.IO.Path]::GetFullPath((Join-Path $browserRoot 'profile')) + '\'
+Get-CimInstance Win32_Process | Where-Object {
+ ([string]$_.ExecutablePath).StartsWith($browserFolder, [System.StringComparison]::OrdinalIgnoreCase) -or (
+  ([string]$_.CommandLine).Contains('--remote-debugging-port=') -and
+  ([string]$_.CommandLine).Replace('"', '').IndexOf($profileOption, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
 # Wait for all owned executable processes (including detached workers) to exit
 # before the installer can overwrite their binaries or DLLs.

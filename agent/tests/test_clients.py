@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 import json
 from pathlib import Path
@@ -61,6 +62,12 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         await self.clients.browser("cleanup")
         self.assertIsNone(self.clients.browser_session_id)
         self.assertEqual(self.requests[-1].url.path, "/session/cleanup")
+
+    async def test_browser_content_keeps_text_that_is_not_ascii(self):
+        self.response = {"result": {"interactive_elements": "在庫 15 個 (棚 A-2)"}, "screenshot": "x"}
+        result = await self.clients.browser("content")
+        self.assertEqual(result, {"session_id": "session-1", "result": "在庫 15 個 (棚 A-2)"})
+        self.assertEqual(self.requests[-1].url.path, "/state/get_current_state")
 
     async def test_invalid_browser_input_does_not_create_session(self):
         with self.assertRaises(ModelRetry):
