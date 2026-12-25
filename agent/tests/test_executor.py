@@ -3,6 +3,7 @@
 
 import asyncio
 import base64
+import io
 import json
 from copy import deepcopy
 from dataclasses import asdict
@@ -15,6 +16,7 @@ import tempfile
 import unittest
 
 import httpx2
+from PIL import Image
 from pydantic_ai.messages import (
     ModelMessagesTypeAdapter,
     ModelResponse,
@@ -1332,6 +1334,26 @@ class ExecutorTests(unittest.IsolatedAsyncioTestCase):
                 return ModelResponse(parts=[ToolCallPart(tool, args, "action")])
             return self.finish(messages)
         return model
+
+    async def test_browser_screenshot_keeps_its_format(self):
+        # browser-use 0.9, used on Windows and macOS targets, sends JPEG.
+        jpeg = io.BytesIO()
+        Image.new("RGB", (8, 8), "red").save(jpeg, format="JPEG")
+        for data, media_type, suffix in ((jpeg.getvalue(), "image/jpeg", ".jpg"), (base64.b64decode(PNG), "image/png", ".png")):
+            with self.subTest(media_type=media_type):
+                response = {"result": {"url": "https://example.test"}, "screenshot": base64.b64encode(data).decode()}
+                async with ServiceClients(self.settings, transport=httpx2.MockTransport(
+                        lambda request, response=response: httpx2.Response(200, json=response))) as clients:
+                    clients.browser_session_id = "session-1"
+                    previous, self.clients = self.clients, clients
+                    try:
+                        result = await self.run_step(self.script("browser", {"command": "state"}), profile="browser_use")
+                    finally:
+                        self.clients = previous
+                self.assertEqual(result.status, "completed", result.error)
+                [path] = result.observations[0].artifacts
+                self.assertEqual((Path(path).suffix, Path(path).read_bytes()), (suffix, data))
+                self.assertEqual(result.observations[0].artifact_media_type(path), media_type)
 
     async def test_browser_screenshot_failure_retains_structured_state(self):
         from unittest.mock import patch

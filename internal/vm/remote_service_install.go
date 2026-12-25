@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package vm
 
@@ -1059,7 +1060,7 @@ do {
         $healthy = $false
         foreach ($path in $paths) {
             try {
-                & curl.exe --fail --silent --show-error --max-time 3 --ssl-no-revoke --cacert $tlsCAPath -H ('Authorization: ' + %s) ('https://127.0.0.1:' + $port + $path) | Out-Null
+                & "$env:SystemRoot\System32\curl.exe" --fail --silent --show-error --max-time 3 --ssl-no-revoke --cacert $tlsCAPath -H ('Authorization: ' + %s) ('https://127.0.0.1:' + $port + $path) | Out-Null
                 if ($LASTEXITCODE -ne 0) { throw ('curl.exe exited with ' + $LASTEXITCODE) }
                 $healthy = $true
                 break
@@ -1389,7 +1390,7 @@ func windowsServiceVerifyCommand(stageDir string) string {
 }
 
 func windowsServiceVerifyScript() string {
-	healthRequest := `& curl.exe -fsS --max-time 5 --ssl-no-revoke --cacert (Join-Path $stageDir 'service-tls\ca.pem') -H ('Authorization: Bearer ' + $authToken) ('https://127.0.0.1:' + $Port + $Path) | Out-Null
+	healthRequest := `& "$env:SystemRoot\System32\curl.exe" -fsS --max-time 5 --ssl-no-revoke --cacert (Join-Path $stageDir 'service-tls\ca.pem') -H ('Authorization: Bearer ' + $authToken) ('https://127.0.0.1:' + $Port + $Path) | Out-Null
         if ($LASTEXITCODE -ne 0) { return $false }`
 	return fmt.Sprintf(`$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'

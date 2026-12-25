@@ -57,6 +57,27 @@ noca task start <sandbox> --task-id <task>
 Files that agent commands wrote to a task folder are not carried over.
 `noca sandbox restore <sandbox>` repeats the step for one sandbox.
 
+### This computer as the target
+
+`noca vm add local --service-tag v0.0.2` installs NVIDIA's signed controllers for
+your account and lets agents use the real screen, mouse, keyboard, browser and
+PowerShell. Before you do:
+
+- Commands run with your rights, and screenshots can show every monitor. They go to
+  the model you configured. Use a separate computer or account where you can.
+- The controllers listen on ports 8000 to 8002 on all addresses and require a token.
+  If Windows Firewall asks, choose Cancel; sandboxes on this computer should not need
+  the rule.
+- The first start downloads about 500 MB of Chromium to `C:\noca-browsers`.
+- After a failed first installation, end the three `*_controller.exe` programs before
+  you try again.
+
+`noca vm services stop local` followed by `noca vm remove local` ends the services and
+removes their scheduled task. Delete `C:\noca-browsers`, `%TEMP%\noca-services` and
+`%USERPROFILE%\.config\browseruse` yourself. The browser controller downloads a few
+browser extensions to the last one. Every stop also leaves about 115 MB in
+`%TEMP%\_MEI*` folders.
+
 ### Not available
 
 - MCP servers, Codex and file uploads in Windows sandboxes. Skills can be added.

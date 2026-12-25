@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified by The NOCA Windows port contributors, 2026.
 
 """One Pydantic AI step executor; task lifecycle and persistence belong to callers."""
 
@@ -92,9 +93,16 @@ def screenshot_bytes(value: str) -> bytes:
         raw = base64.b64decode(encoded, validate=True)
     except ValueError:
         raise ServiceError("invalid_screenshot") from None
-    if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+    if screenshot_media_type(raw) is None:
         raise ServiceError("invalid_screenshot")
     return raw
+
+
+def screenshot_media_type(raw: bytes) -> str | None:
+    """Browser controllers send PNG or, with browser-use 0.9 (Windows and macOS targets), JPEG."""
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    return "image/jpeg" if raw.startswith(b"\xff\xd8\xff") else None
 
 
 _ACTION_ARGUMENTS = TypeAdapter(list[Action])
@@ -605,11 +613,12 @@ class _RunHooks(AuditHooks):
                             continue
                         raw = screenshot_bytes(item)
                         self.artifacts.mkdir(parents=True, exist_ok=True)
-                        path = self.artifacts / f"{observation_id}-{len(images)}.png"
+                        media_type = screenshot_media_type(raw)
+                        path = self.artifacts / f"{observation_id}-{len(images)}{'.png' if media_type == 'image/png' else '.jpg'}"
                         path.write_bytes(raw)
-                        images.append(BinaryContent(data=raw, media_type="image/png"))
+                        images.append(BinaryContent(data=raw, media_type=media_type))
                         artifact_paths.append(str(path))
-                        artifact_media_types[str(path)] = "image/png"
+                        artifact_media_types[str(path)] = media_type
                         cleaned[key] = str(path)
                         if visual_state_id:
                             successor_paths[visual_state_id, item] = str(path)

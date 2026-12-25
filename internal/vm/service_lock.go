@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package vm
 
@@ -309,7 +310,7 @@ try {
  foreach ($port in 8000,8001,8002) {
   $path = if ($port -eq 8000) { '/health/live' } else { '/health' }
   try {
-   & curl.exe -fsS --max-time 5 --ssl-no-revoke --cacert (Join-Path $PSScriptRoot 'service-tls\ca.pem') -H ('Authorization: Bearer ' + $token) ('https://127.0.0.1:' + $port + $path) 2>$null | Out-Null
+   & "$env:SystemRoot\System32\curl.exe" -fsS --max-time 5 --ssl-no-revoke --cacert (Join-Path $PSScriptRoot 'service-tls\ca.pem') -H ('Authorization: Bearer ' + $token) ('https://127.0.0.1:' + $port + $path) 2>$null | Out-Null
    if ($LASTEXITCODE -ne 0) { $allLive = $false }
   } catch { $allLive = $false }
  }

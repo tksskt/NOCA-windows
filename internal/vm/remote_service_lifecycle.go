@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by The NOCA Windows port contributors, 2026.
 
 package vm
 
@@ -557,7 +558,7 @@ $authToken = if (Test-Path -LiteralPath $tokenPath -PathType Leaf) { (Get-Conten
 function Test-NOCAHealth {
     param([int]$Port, [string]$Path)
     if ([string]::IsNullOrWhiteSpace($authToken) -or -not (Test-Path -LiteralPath $caPath -PathType Leaf)) { return 0 }
-    $code = & curl.exe --silent --show-error --output NUL --write-out '%%{http_code}' --max-time 5 --ssl-no-revoke --cacert $caPath -H ('Authorization: Bearer ' + $authToken) ('https://127.0.0.1:' + $Port + $Path)
+    $code = & "$env:SystemRoot\System32\curl.exe" --silent --show-error --output NUL --write-out '%%{http_code}' --max-time 5 --ssl-no-revoke --cacert $caPath -H ('Authorization: Bearer ' + $authToken) ('https://127.0.0.1:' + $Port + $Path)
     if ($LASTEXITCODE -ne 0) { return 0 }
     $parsed = 0
     if ([int]::TryParse(([string]$code).Trim(), [ref]$parsed)) { return $parsed }
@@ -692,6 +693,13 @@ if ($ownedPids.Count -gt 0) {
         Stop-Process -Id $remaining -Force -ErrorAction Stop
     }
 }
+
+# Windows leaves the browser open when its controller ends. It would keep the
+# profile locked, so that no later browser session could start.
+$browserRoot = if ($env:NOCA_BROWSER_ROOT) { $env:NOCA_BROWSER_ROOT } else { 'C:\noca-browsers' }
+$browserFolder = [System.IO.Path]::GetFullPath((Join-Path $browserRoot 'chromium')) + '\'
+Get-CimInstance Win32_Process | Where-Object { ([string]$_.ExecutablePath).StartsWith($browserFolder, [System.StringComparison]::OrdinalIgnoreCase) } |
+ ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 
 # Wait for all owned executable processes (including detached workers) to exit
 # before the installer can overwrite their binaries or DLLs.
