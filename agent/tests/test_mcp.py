@@ -26,6 +26,7 @@ from noca_agent.clients import ServiceClients
 from noca_agent.config import ConfigurationError, MCPServerSettings, Settings, load_settings
 from noca_agent.executor import execute_step, needs_approval
 from noca_agent.mcp import IsolatedMCPToolset, MCPConnectionError, LocalCatalog, check_server, mcp_tools, server_summary
+from host_support import HOST_ENVIRONMENT
 
 FIXTURE = Path(__file__).parent / "fixtures/mcp_server.py"
 
@@ -125,7 +126,8 @@ class MCPConfigurationTests(unittest.TestCase):
             self.assertEqual(catalog.search(None, ["addition"], tools[1:]), [])
             catalog.update("math", config, tools[1:], "changed")
             self.assertEqual(catalog.search(None, ["addition"], tools), [])
-            self.assertEqual((Path(directory) / "math.json").stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":  # Windows has no mode bits.
+                self.assertEqual((Path(directory) / "math.json").stat().st_mode & 0o777, 0o600)
 
     def test_tool_name_match_is_not_penalized_by_long_descriptions(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -197,7 +199,7 @@ class MCPExecutionTests(unittest.IsolatedAsyncioTestCase):
         self.settings.mcp.servers["headers"] = MCPServerSettings(
             url="https://documents.example/mcp", headers_env={"Authorization": "MISSING_MCP_TEST_HEADER"})
         audit = []
-        with patch.dict(os.environ, {}, clear=True):
+        with patch.dict(os.environ, HOST_ENVIRONMENT, clear=True):
             for step_id in ("first", "second"):
                 def unrelated(messages, info):
                     self.assertIn("MISSING_MCP_TEST_HEADER", info.instructions)

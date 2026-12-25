@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import ctypes
 import hashlib
 import os
 from pathlib import Path
@@ -14,6 +13,8 @@ import stat
 
 from pydantic_ai import ModelRetry
 
+from . import hostfs
+from .hostfs import is_link, open_nofollow
 from .mcp_relay_protocol import RelayError
 from .mcp_relay_transport import control, relay_socket, runtime_identity
 from .task_command import prepare_workspace
@@ -28,13 +29,10 @@ def safe_relative(value: str) -> bool:
         return False
     for part in value.split("/"):
         if (not part or part in (".", "..") or len(part) > 200
-                or part.rstrip(" .") != part or part.startswith((".stage-", ".backup-"))
+                or part.startswith((".stage-", ".backup-"))
                 or any(ord(c) < 32 or c in '\\:*?"<>|' for c in part)):
             return False
-        stem = part.split(".", 1)[0].upper()
-        if stem in {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}:
-            return False
-        if len(stem) == 4 and stem[:3] in {"COM", "LPT"} and stem[3].isdigit():
+        if hostfs.reserved_name(part):
             return False
     return True
 
@@ -42,13 +40,13 @@ def safe_relative(value: str) -> bool:
 def checked_source(source: Path) -> Path:
     source = Path(os.path.abspath(source))
     for p in (source, *source.parents):
-        if p.is_symlink():
+        if is_link(p):
             raise ModelRetry("Transfer paths must not contain symbolic links")
     return source
 
 
 def open_regular(p: Path):
-    fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    fd = open_nofollow(p)
     info = os.fstat(fd)
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         os.close(fd)
@@ -65,7 +63,7 @@ def manifest(source: Path) -> list[dict]:
         if len(entries) >= MAX_ENTRIES or (relative != "." and not safe_relative(relative)):
             raise ModelRetry("Transfer path or entry limit exceeded")
         info = p.lstat()
-        if stat.S_ISLNK(info.st_mode):
+        if stat.S_ISLNK(info.st_mode) or is_link(p):
             raise ModelRetry("Transfers do not follow symbolic links")
         entry = {"path": relative, "directory": stat.S_ISDIR(info.st_mode), "size": 0, "sha256": ""}
         entries.append(entry)
@@ -134,16 +132,10 @@ async def status(settings, transfer_id):
 
 
 def rename_no_replace(source: Path, destination: Path):
-    # Linux native-agent runtime: unlike rename(), RENAME_NOREPLACE also protects
-    # directory destinations from a concurrent creation between check and commit.
-    libc = ctypes.CDLL(None, use_errno=True)
-    function = getattr(libc, "renameat2", None)
-    if function is None:
-        raise ModelRetry("Atomic no-overwrite rename is unavailable")
-    function.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
-    if function(-100, os.fsencode(source), -100, os.fsencode(destination), 1):
-        code = ctypes.get_errno()
-        raise OSError(code, os.strerror(code))
+    try:
+        hostfs.rename_no_replace(source, destination)
+    except NotImplementedError:
+        raise ModelRetry("Atomic no-overwrite rename is unavailable") from None
 
 
 async def transfer(settings, workspace, call_id, direction, source, destination, overwrite=False, transfer_id=None):
@@ -197,7 +189,7 @@ async def transfer(settings, workspace, call_id, direction, source, destination,
 
         stage = root / (".stage-" + transfer_id)
         # A pre-existing staging tree requires reconciliation, not silent reuse.
-        if stage.exists() or stage.is_symlink():
+        if stage.exists() or is_link(stage):
             raise ModelRetry("Download staging already exists; inspect it before retrying")
         for index, entry in enumerate(entries):
             p = stage / entry["path"]

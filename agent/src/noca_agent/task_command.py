@@ -9,10 +9,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import stat
 import sys
+import tempfile
 
 from .clients import ServiceError
+from .hostfs import private_directory
 
 OUTPUT_LIMIT = 1024 * 1024  # Per stream, retained in tool history.
 
@@ -20,6 +21,9 @@ OUTPUT_LIMIT = 1024 * 1024  # Per stream, retained in tool history.
 def task_workspace(identity: Path) -> Path:
     """The trusted executor workspace identifies the task, never a model argument."""
     key = hashlib.sha256(os.fsencode(identity.resolve())).hexdigest()
+    if os.name == 'nt':
+        # The user's own temporary folder; there is no shared /tmp or numeric user ID.
+        return Path(tempfile.gettempdir()).resolve() / 'noca-agent' / key
     return Path('/tmp').resolve() / f'noca-agent-{os.getuid()}' / key
 
 
@@ -27,9 +31,7 @@ def prepare_workspace(identity: Path) -> Path:
     root = task_workspace(identity)
     for directory in (root.parent, root):
         directory.mkdir(mode=0o700, exist_ok=True)
-        info = directory.lstat()
-        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
-                or stat.S_IMODE(info.st_mode) != 0o700):
+        if not private_directory(directory):
             raise ServiceError('unsafe_local_workspace')
     return root
 

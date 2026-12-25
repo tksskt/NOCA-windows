@@ -3,7 +3,6 @@
 
 """Managed human interaction through the real SDK and transactional store."""
 import json
-import sqlite3
 from dataclasses import replace
 from pathlib import Path
 import tempfile
@@ -20,6 +19,7 @@ from noca_agent.store import Store, StoreError
 from test_config import VALID
 from interaction_fixtures import screenshot, action_result
 from test_executor import PNG
+from host_support import database
 
 
 def prompt_payload(messages):
@@ -120,8 +120,9 @@ class ControlTests(unittest.IsolatedAsyncioTestCase):
         from noca_agent.compaction import SUMMARY_PREFIX
         first = await self.invoke()
         self.assertEqual(first["status"], "awaiting_input")
-        row = json.loads(sqlite3.connect(self.settings.state_dir / "tasks.sqlite3").execute(
-            "SELECT result FROM steps WHERE task_id='t' AND id='a' ORDER BY revision DESC").fetchone()[0])
+        with database(self.settings.state_dir / "tasks.sqlite3") as db:
+            row = json.loads(db.execute(
+                "SELECT result FROM steps WHERE task_id='t' AND id='a' ORDER BY revision DESC").fetchone()[0])
         self.assertEqual(row.get("archives"), [])
         path = Path(row["history"]["path"])
         history = ModelMessagesTypeAdapter.validate_json(path.read_bytes())

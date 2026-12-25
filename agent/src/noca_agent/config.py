@@ -14,7 +14,7 @@ from typing import Annotated, Literal, Mapping
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, ValidationError
-from pydantic import field_validator, model_validator
+from pydantic import field_serializer, field_validator, model_validator
 
 from .compatibility import ModelCompatibility, compatibility
 
@@ -201,6 +201,11 @@ class ParserSettings(SettingsModel):
 
 class TransferSettings(SettingsModel):
     relay_socket: Path = Path("/sandbox/.noca/mcp/relay/socket")
+
+    # A path in the Linux sandbox. Windows separators would also change task fingerprints.
+    @field_serializer("relay_socket", when_used="json")
+    def _posix(self, value: Path) -> str:
+        return value.as_posix()
 
 
 class Limits(SettingsModel):

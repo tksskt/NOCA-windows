@@ -18,6 +18,7 @@ from pydantic_ai.messages import ModelMessagesTypeAdapter
 from pydantic_ai import RunUsage
 
 from .executor import ExecutionResult, HumanRequest, Observation, StepOutput
+from .hostfs import try_lock
 
 _usage_adapter = TypeAdapter(RunUsage)
 
@@ -224,17 +225,13 @@ class Store:
         """
         if self._owner is not None:
             raise StoreError("runner_active", retryable=True)
-        try:
-            import fcntl
-        except ImportError:
-            raise StoreError("runner_platform_unsupported") from None
         handle = None
         token = uuid4().hex
         claimed = False
         try:
             try:
                 handle = (self.root / "runner.lock").open("a+b")
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                try_lock(handle)
             except BlockingIOError:
                 raise StoreError("runner_active", retryable=True) from None
             except OSError:

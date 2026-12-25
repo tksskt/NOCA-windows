@@ -8,7 +8,6 @@ import io
 import json
 import os
 from pathlib import Path
-import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -20,6 +19,7 @@ from noca_agent.cli import main
 from noca_agent.config import load_settings
 from interaction_fixtures import PNG, image_payload, screenshot
 from test_config import VALID
+from host_support import database
 
 
 class RouteTests(unittest.TestCase):
@@ -93,7 +93,7 @@ class StoreTests(unittest.TestCase):
         status = self.store.status(None, limit=10)
         self.assertEqual(status["session_id"], session)
         self.assertEqual(status["requests"][0]["path"], "/command/execute")
-        with sqlite3.connect(self.root / "lite.sqlite3") as db:
+        with database(self.root / "lite.sqlite3") as db:
             body, params = db.execute("SELECT body, params FROM requests").fetchone()
         self.assertNotIn("secret", body)
         self.assertNotIn("param-secret", params)
@@ -113,7 +113,7 @@ class StoreTests(unittest.TestCase):
 
     def test_unknown_schema_is_rejected(self):
         self.store.start("one", force=False)
-        with sqlite3.connect(self.root / "lite.sqlite3") as db:
+        with database(self.root / "lite.sqlite3") as db:
             db.execute("PRAGMA user_version=7")
         with self.assertRaises(lite.LiteError) as caught:
             self.store.running()

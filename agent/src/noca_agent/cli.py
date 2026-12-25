@@ -8,10 +8,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 import re
 import sys
 from uuid import uuid4
+
+from .hostfs import reserved_name
 
 
 class CommandError(ValueError):
@@ -26,6 +29,8 @@ class Parser(argparse.ArgumentParser):
 def identifier(value: str) -> str:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", value):
         raise argparse.ArgumentTypeError("use 1–128 letters, digits, dots, underscores or hyphens, starting with a letter or digit")
+    if os.name == "nt" and reserved_name(value):
+        raise argparse.ArgumentTypeError("must not be a Windows device name or end with a dot")
     return value
 
 
@@ -161,6 +166,11 @@ def emit(command: str | None, task_id: str | None, *, data: dict | None = None, 
 
 
 def main(argv: list[str] | None = None) -> int:
+    if os.name == "nt":
+        # Redirected output defaults to the system code page, not the UTF-8 that callers read.
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
     try:
         args = build_parser().parse_args(argv)
         if args.command == "config" and args.model_profiles is not None and not args.model_settings:
@@ -234,6 +244,8 @@ def main(argv: list[str] | None = None) -> int:
                     raise RelayError("mcp_relay_configuration_error")
                 data = execute(settings, request)
             else:
+                if os.name == "nt":  # Needs fork and Unix sockets.
+                    raise RelayError("mcp_secure_launch_unsupported")
                 from .mcp_secure_launch import launch
                 if (args.operation == "run" and args.query is None) or (args.operation == "mcp-check" and args.server is None):
                     raise RelayError("invalid_arguments")

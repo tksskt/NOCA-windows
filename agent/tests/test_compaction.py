@@ -12,6 +12,7 @@ from pydantic_ai.messages import BinaryContent, ModelRequest, ModelResponse, Use
 from noca_agent.compaction import ExecutorCompaction, IMAGE_PLACEHOLDER, MAX_IMAGE_BYTES, MAX_SUMMARY_FAILURES, SUMMARY_PREFIX, image_bytes, archive_lineage, as_plain_conversation, estimated_tokens, read_archive, referenced_archives
 from noca_agent.config import Limits, ModelSettings, ConfigurationError
 import test_executor as executor
+from host_support import symlink
 
 
 def history(turns=10):
@@ -108,7 +109,7 @@ class CompactionTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ModelRetry):
                 read_archive(self.root, name, index, offset)
         link = self.root / ('context-' + 'b' * 32 + '.json')
-        link.symlink_to(archive)
+        symlink(link, archive)
         with self.assertRaises(ModelRetry):
             read_archive(self.root, link.name)
 
@@ -354,7 +355,7 @@ class ExecutorCompactionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(referenced_archives(messages, Path('/tmp/a')), [])
         messages.append(ModelRequest(parts=[UserPromptPart(
             f'Historical summary of the older prefix only (secondhand). Original trace: {name} (3 messages).')]))
-        self.assertEqual(referenced_archives(messages, Path('/tmp/a')), ['/tmp/a/' + name])
+        self.assertEqual(referenced_archives(messages, Path('/tmp/a')), [str(Path('/tmp/a') / name)])
 
     async def test_compacted_result_records_the_archive_its_history_references(self):
         self.settings.limits.context_compaction_fraction = .4

@@ -20,6 +20,8 @@ import sys
 
 from pydantic import SecretStr
 
+from .hostfs import is_link, open_nofollow, private_descriptor
+
 REFERENCE = re.compile(r"^ncu1:[a-f0-9]{32}:[a-z][a-z0-9_-]{0,31}:[a-f0-9]{64}:[a-f0-9]{32}$")
 KEY_PREFIX = b"NCU1:"
 MAX_BYTES = 1024 * 1024
@@ -160,13 +162,12 @@ def read_runtime_file(path: str | Path) -> bytes:
     path = Path(path).absolute()
     try:
         for parent in (path, *path.parents):
-            if parent.is_symlink():
+            if is_link(parent):
                 raise _error("credential_access_denied")
-        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        descriptor = open_nofollow(path)
         with os.fdopen(descriptor, "rb") as handle:
             info = os.fstat(handle.fileno())
-            if (not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077
-                    or (os.name != "nt" and info.st_uid != os.getuid())):
+            if not stat.S_ISREG(info.st_mode) or not private_descriptor(handle.fileno()):
                 raise _error("credential_access_denied")
             if sys.platform == "linux" and _runtime_filesystem(handle.fileno()) not in {"tmpfs", "ramfs"}:
                 raise _error("runtime_credential_requires_memory_filesystem")

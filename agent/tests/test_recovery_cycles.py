@@ -6,7 +6,6 @@ import asyncio
 from dataclasses import replace
 import json
 from pathlib import Path
-import sqlite3
 import unittest
 from unittest.mock import patch
 
@@ -21,6 +20,7 @@ from noca_agent.executor import ExecutionResult, Observation
 from noca_agent.orchestrator import Orchestrator, control_task
 from noca_agent.store import Store, StoreError
 import test_controls
+from host_support import database
 
 
 class ProcessLost(BaseException):
@@ -180,8 +180,9 @@ class RecoveryCycleTests(unittest.IsolatedAsyncioTestCase):
         self.pause_on_action = True
         state = await self.invoke(resume=True, approve=True)
         self.assertEqual(state["status"], "paused")
-        rows = sqlite3.connect(self.settings.state_dir / "tasks.sqlite3").execute(
-            "SELECT result FROM steps WHERE task_id='t' AND id='a' ORDER BY revision").fetchall()
+        with database(self.settings.state_dir / "tasks.sqlite3") as db:
+            rows = db.execute(
+                "SELECT result FROM steps WHERE task_id='t' AND id='a' ORDER BY revision").fetchall()
         histories = [json.loads(row[0])["history"]["path"] for row in rows]
         self.assertGreater(len(set(histories)), 1)
         for older in set(histories[:-1]) - {histories[-1]}:

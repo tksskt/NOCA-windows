@@ -20,6 +20,7 @@ from noca_agent.clients import ServiceClients, ServiceError
 from noca_agent.config import load_settings
 from noca_agent.profiles import profile_tools
 from noca_agent.task_command import prepare_workspace, task_workspace, run_local_command
+from host_support import directory_link
 
 
 class TaskWorkspaceTests(unittest.TestCase):
@@ -27,14 +28,15 @@ class TaskWorkspaceTests(unittest.TestCase):
         self.assertEqual(task_workspace(Path('/state/a')), task_workspace(Path('/state/a')))
         self.assertNotEqual(task_workspace(Path('/state/a')), task_workspace(Path('/state/b')))
         self.assertNotEqual(task_workspace(Path('/other/a')), task_workspace(Path('/state/a')))
-        self.assertEqual(task_workspace(Path('/state/a')).parent.parent, Path('/tmp').resolve())
+        temporary = tempfile.gettempdir() if os.name == 'nt' else '/tmp'
+        self.assertEqual(task_workspace(Path('/state/a')).parent.parent, Path(temporary).resolve())
 
     def test_symlink_workspace_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             identity = Path(directory) / 'identity'
             root = prepare_workspace(identity)
             root.rmdir()
-            root.symlink_to(directory, target_is_directory=True)
+            directory_link(root, Path(directory))
             try:
                 with self.assertRaises(ServiceError):
                     prepare_workspace(identity)
@@ -68,6 +70,7 @@ class UnsupportedPlatformTests(unittest.IsolatedAsyncioTestCase):
             execute.assert_not_called()
 
 
+@unittest.skipIf(os.name == "nt", "requires /bin/bash; task commands are unavailable on Windows")
 class TaskCommandEnvironmentTests(unittest.IsolatedAsyncioTestCase):
     async def test_terminal_profile_only_inherits_allowed_environment(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, patch
 
 from noca_agent.cli import build_parser, main
 from test_config import VALID
+from host_support import HOST_ENVIRONMENT
 
 
 install_unit_credential_backend()
@@ -128,7 +129,7 @@ class CommandTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.config = self.root / "agent.toml"
         self.config.write_text(VALID)
-        self.env = patch.dict(os.environ, credential_environment(), clear=True)
+        self.env = patch.dict(os.environ, {**HOST_ENVIRONMENT, **credential_environment()}, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
 

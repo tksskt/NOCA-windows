@@ -4,6 +4,7 @@
 import asyncio
 import base64
 import hashlib
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -12,6 +13,7 @@ from unittest.mock import AsyncMock, patch
 
 from pydantic_ai import ModelRetry
 from noca_agent import transfer as module
+from host_support import directory_link, symlink
 
 
 class TransferTests(unittest.IsolatedAsyncioTestCase):
@@ -88,12 +90,23 @@ class TransferTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_links_rejected(self):
         file = self.root/'file';file.write_text('hello')
-        link = self.root/'link';link.symlink_to(file)
-        with self.assertRaises(ModelRetry):
-            await self.send('link')
         hard = self.root/'hard';hard.hardlink_to(file)
         with self.assertRaises(ModelRetry):
             await self.send('hard')
+        hard.unlink()
+        link = self.root/'link';symlink(link, file)
+        with self.assertRaises(ModelRetry):
+            await self.send('link')
+
+    async def test_directory_links_rejected_at_any_depth(self):
+        outside = self.root/'outside';outside.mkdir();(outside/'secret').write_text('hello')
+        folder = self.root/'folder';folder.mkdir()
+        directory_link(folder/'link', outside)
+        for source in ('folder/link', 'folder/link/secret', 'folder'):
+            with self.subTest(source=source), self.assertRaisesRegex(ModelRetry, 'symbolic links'):
+                await self.send(source)
+        self.assertFalse(any(op == 'begin' for op, _ in self.calls))
+        os.unlink(folder/'link')
 
     async def test_interruption_returns_id_without_finishing_or_replaying(self):
         (self.root/'file').write_text('hello')

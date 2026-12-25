@@ -17,6 +17,7 @@ from pydantic_ai import BinaryContent, RunUsage
 from pydantic_ai.messages import ModelRequest, UserPromptPart
 from noca_agent.executor import ExecutionResult, HumanRequest, Observation, StepOutput
 from noca_agent.store import Store, StoreError, decode_result, encode_result
+from host_support import database
 
 
 class StoreTests(unittest.TestCase):
@@ -64,23 +65,22 @@ class StoreTests(unittest.TestCase):
         )
 
     def test_losing_concurrent_acquisition_cannot_clear_current_owner(self):
-        import fcntl
         from concurrent.futures import ThreadPoolExecutor
         from threading import Event, current_thread
         from unittest.mock import patch
+        from noca_agent.hostfs import try_lock
 
         first_locked, second_entered, first_yielded, second_done = (Event() for _ in range(4))
-        original_flock = fcntl.flock
 
-        def competing_flock(fd, operation):
+        def competing_lock(handle):
             if current_thread().name.endswith("_0"):
-                original_flock(fd, operation)
+                try_lock(handle)
                 first_locked.set()
                 self.assertTrue(second_entered.wait(5))
             else:
                 second_entered.set()
                 self.assertTrue(first_yielded.wait(5))
-                original_flock(fd, operation)
+                try_lock(handle)
 
         def first():
             with self.store.runner("t") as token:
@@ -97,7 +97,7 @@ class StoreTests(unittest.TestCase):
             finally:
                 second_done.set()
 
-        with patch("fcntl.flock", side_effect=competing_flock), ThreadPoolExecutor(2) as pool:
+        with patch("noca_agent.store.try_lock", side_effect=competing_lock), ThreadPoolExecutor(2) as pool:
             first_result = pool.submit(first)
             self.assertTrue(first_locked.wait(5))
             second_result = pool.submit(second)
@@ -225,7 +225,7 @@ class StoreTests(unittest.TestCase):
         with self.store.runner("t") as token:
             before = self.store.read_task("t")
             events = self.store.events("t")
-            with sqlite3.connect(self.store.path) as db:
+            with database(self.store.path) as db:
                 db.execute(
                     "CREATE TRIGGER fail_progress BEFORE INSERT ON events WHEN NEW.kind='progress' BEGIN SELECT RAISE(ABORT,'injected'); END"
                 )
@@ -433,6 +433,17 @@ with s.runner("t"):
             proc.kill()
             proc.wait(timeout=5)
             proc.stdout.close()
+        # A Windows virtual environment starts Python through a launcher, so the
+        # lock holder ends just after the process that was killed here.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                with self.store.runner("other", recover=True):
+                    break
+            except StoreError as error:
+                if error.code != "runner_active" or time.monotonic() > deadline:
+                    raise
+                time.sleep(.05)
         with self.store.runner("t") as token:
             self.assertEqual(self.store.read_task("t")["status"], "interrupted")
             self.save(token, status="stopped")
@@ -445,7 +456,7 @@ with s.runner("t"):
         with self.assertRaisesRegex(StoreError, "task_not_found"):
             Store(absent).read_task("missing")
         self.assertFalse(absent.exists())
-        with sqlite3.connect(self.store.path) as db:
+        with database(self.store.path) as db:
             db.execute("PRAGMA user_version=9")
         with self.assertRaisesRegex(StoreError, "unsupported_schema"):
             Store(self.root).read_task("t")
@@ -603,7 +614,7 @@ with s.runner("t"):
             pass
 
     def test_invalid_stored_payload_returns_structured_cli_error(self):
-        with sqlite3.connect(self.store.path) as db:
+        with database(self.store.path) as db:
             db.execute("UPDATE tasks SET plan=? WHERE id='t'", ('{"private-content":',))
         for command in ("status", "result"):
             proc = subprocess.run(
@@ -626,7 +637,7 @@ with s.runner("t"):
             self.assertEqual(json.loads(proc.stdout)["error"]["code"], "invalid_stored_data")
             self.assertNotIn("private-content", proc.stdout + proc.stderr)
             self.assertNotIn("Traceback", proc.stderr)
-        with sqlite3.connect(self.store.path) as db:
+        with database(self.store.path) as db:
             self.assertEqual(
                 db.execute("SELECT plan FROM tasks").fetchone()[0], '{"private-content":'
             )
@@ -634,7 +645,7 @@ with s.runner("t"):
     def test_invalid_execution_snapshot_fails_without_overwriting_history(self):
         with self.store.runner("t") as token:
             self.save(token, results=[self.result()], status="paused")
-        with sqlite3.connect(self.store.path) as db:
+        with database(self.store.path) as db:
             db.execute("UPDATE steps SET result='{}'")
         with self.assertRaisesRegex(StoreError, "invalid_stored_data"):
             self.store.step_history("t", "s")
@@ -673,6 +684,7 @@ with s.runner("t"):
             requests = {r["id"]: r["status"] for r in self.store.read_task("t")["requests"]}
             self.assertEqual(requests, {"pause": "superseded", "stop": "applied"})
 
+    @unittest.skipUnless(hasattr(os, "fork"), "requires fork")
     def test_forked_child_cannot_release_parent_ownership(self):
         code = """import os,sys
 from pathlib import Path
@@ -703,7 +715,7 @@ print("parent retained ownership")
         with self.store.runner("t") as token:
             result = self.result()
             self.save(token, results=[result], status="paused")
-        with sqlite3.connect(self.store.path) as db:
+        with database(self.store.path) as db:
             stored = db.execute("SELECT result FROM steps").fetchone()[0]
         self.assertNotIn("iVBOR", stored)
         reference = json.loads(stored)["history"]["path"]

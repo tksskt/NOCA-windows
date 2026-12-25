@@ -6,6 +6,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
+try:
+    import resource  # noqa: F401
+except ImportError:
+    raise unittest.SkipTest("protected launch needs fork and Unix sockets") from None
+
 from noca_agent.cli import build_parser
 from noca_agent.mcp_secure_launch import execute_task
 

@@ -17,6 +17,7 @@ from noca_agent.config import (
     ConfigurationError, MCPServerSettings, ModelSettings, ParserSettings,
     ServiceSettings, Settings, TransferSettings, load_settings,
 )
+from host_support import make_private, symlink
 
 REF = "ncu1:" + "a" * 32 + ":provider:" + "b" * 64 + ":" + "c" * 32
 SCALAR_SOURCES = (
@@ -300,14 +301,14 @@ class CredentialTests(unittest.TestCase):
 
     def test_bridge_passes_values_only_on_stdin_and_returns_reference(self):
         completed = type("Result", (), {"returncode": 0, "stdout": json.dumps({"reference": REF}).encode(), "stderr": b""})()
-        with patch.dict(os.environ, {"NOCA_CREDENTIAL_COMMAND": "/trusted/noca"}), patch("subprocess.run", return_value=completed) as run:
+        with patch.dict(os.environ, {"NOCA_CREDENTIAL_COMMAND": str(Path("/trusted/noca").absolute())}), patch("subprocess.run", return_value=completed) as run:
             self.assertEqual(credentials.create("provider", "id", b"synthetic-secret"), REF)
             self.assertNotIn("synthetic-secret", repr(run.call_args.args))
             self.assertEqual(run.call_args.kwargs["input"], b"synthetic-secret")
 
     def test_backend_diagnostics_are_not_exposed(self):
         completed = type("Result", (), {"returncode": 1, "stdout": b"", "stderr": b"credential_locked secret-must-not-appear"})()
-        with patch.dict(os.environ, {"NOCA_CREDENTIAL_COMMAND": "/trusted/noca"}), patch("subprocess.run", return_value=completed):
+        with patch.dict(os.environ, {"NOCA_CREDENTIAL_COMMAND": str(Path("/trusted/noca").absolute())}), patch("subprocess.run", return_value=completed):
             with self.assertRaisesRegex(ConfigurationError, "^credential_locked$"):
                 credentials.read(REF)
 
@@ -353,9 +354,9 @@ class CredentialTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir="/dev/shm" if sys.platform == "linux" else None) as directory:
             root = Path(directory).resolve()
             source = root / "secret"
-            source.write_bytes(b"private"); source.chmod(0o600)
+            source.write_bytes(b"private"); make_private(source)
             self.assertEqual(credentials.read_runtime_file(source), b"private")
-            link = root / "link"; link.symlink_to(source)
+            link = root / "link"; symlink(link, source)
             with self.assertRaisesRegex(ConfigurationError, "credential_access_denied"):
                 credentials.read_runtime_file(link)
 
@@ -364,7 +365,7 @@ class CredentialTests(unittest.TestCase):
             root = Path(directory).resolve()
             source = root / "source"
             source.write_bytes(b"synthetic"); source.chmod(0o600)
-            (root / "link").symlink_to(source)
+            symlink(root / "link", source)
             config = root / "agent.toml"
             config.write_text('[services]\nauth_token_file="link"\n')
             with self.assertRaisesRegex(ConfigurationError, "credential_access_denied"):
@@ -401,6 +402,23 @@ class CredentialTests(unittest.TestCase):
                     patch.object(os, "fdopen", side_effect=unread_file):
                 with self.assertRaisesRegex(ConfigurationError, "runtime_credential_requires_memory_filesystem"):
                     credentials.read_runtime_file(path)
+
+    @unittest.skipUnless(os.name == "nt", "Windows access lists")
+    def test_runtime_file_access_list_and_size_guards(self):
+        """Accept files only this user can read and reject shared, empty and oversized ones."""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory).resolve() / "secret"
+            path.write_bytes(b"line\r\n\x1aend")
+            make_private(path)
+            self.assertEqual(credentials.read_runtime_file(path), b"line\r\n\x1aend")
+            for value in (b"", b"x" * (credentials.MAX_BYTES + 1)):
+                path.write_bytes(value)
+                with self.assertRaisesRegex(ConfigurationError, "^credential_corrupt$"):
+                    credentials.read_runtime_file(path)
+            path.write_bytes(b"synthetic")
+            subprocess.run(["icacls", str(path), "/grant", "*S-1-5-32-545:R"], check=True, capture_output=True)
+            with self.assertRaisesRegex(ConfigurationError, "^credential_access_denied$"):
+                credentials.read_runtime_file(path)
 
     @unittest.skipIf(os.name == "nt", "POSIX file modes")
     def test_runtime_file_mode_and_size_guards(self):
