@@ -1,3 +1,5 @@
+**English** | [日本語](README.ja.md)
+
 > [!WARNING]
 > **This is an unofficial Windows port of [NVIDIA/NOCA](https://github.com/NVIDIA/NOCA). It is not made, supported or endorsed by NVIDIA.**
 >
