@@ -41,7 +41,24 @@ from a source you trust. To update, run `noca router stop`, then the new install
 | Credentials | Encrypted with DPAPI for your Windows account: `noca credentials configure`. |
 | Router | Every sandbox has its own key, because all of them reach the router from the same address. |
 | `task_command` | Runs Python source code, not Bash. The command can write only to the folder of its task. |
+| Network isolation | Weaker than on Linux. See below. |
 | Gateway stop | Ends the sandboxes. See below. |
+
+### Limits of the sandbox
+
+The sandbox does not isolate the network as well as the one on Linux:
+
+- **Programs in a sandbox can reach unrelated services on this computer**, without a
+  rule that allows it. This includes services on `127.0.0.1` and on the computer's own
+  LAN address, such as file sharing on port 445. While you use NOCA, stop databases
+  and admin pages that need no sign-in, or give them a password.
+- Direct connections to the internet and to another device on the LAN were refused in
+  our tests on one computer. That is not a guarantee.
+- The cause is a limit of OpenShell on Windows, not a setting. Its authors say that it
+  is [not a production-qualified security boundary](https://github.com/ai-openshell/openshell/blob/windows/WINDOWS.md).
+
+The sandbox limits the agent's own program. The browser and terminal that an agent uses
+on the target can reach whatever the target can reach, as with the original NOCA.
 
 ### After the gateway stops
 
