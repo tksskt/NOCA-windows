@@ -1,3 +1,18 @@
+> [!WARNING]
+> **This is an unofficial Windows port of [NVIDIA/NOCA](https://github.com/NVIDIA/NOCA). It is not made, supported or endorsed by NVIDIA.**
+>
+> **Only the Windows build was tested**, with short tasks and one model on one Windows 11 Pro PC. The Linux and macOS code is still here but was not tested in this port: use the original on those systems. Long runs were not tested either.
+>
+> Before you use it:
+>
+> - **Weaker network isolation than on Linux.** A sandbox can reach other services on the same PC. See [Limits of the sandbox](docs/windows.md#limits-of-the-sandbox).
+> - **Diagnostic data goes to Microsoft.** MXC, which runs the sandboxes, sends it, and no setting turns it off. See [Diagnostic data](docs/windows.md#diagnostic-data-sent-to-microsoft).
+> - **An agent acts with real rights.** If you make your own PC the target, commands run with your rights and screenshots go to the model you configured. Use a separate computer or virtual machine where you can.
+> - **No release package yet.** You have to [build it yourself](docs/windows.md#build-a-package).
+> - **The rest of this page is NVIDIA's original text.** Its benchmark results were not measured with this port.
+>
+> Setup and all differences: [NOCA on Windows](docs/windows.md).
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/noca-dark.svg">
@@ -26,8 +41,6 @@
   <a href="SECURITY.md">Security</a>
   </strong>
 </p>
-
-> **Unofficial Windows port.** This copy also runs natively on Windows, without WSL or Docker. It is not made or endorsed by NVIDIA. See [NOCA on Windows](docs/windows.md).
 
 **NOCA** is an experimental toolkit for researchers studying secure computer use by AI agents across desktop applications, browsers and terminals. Use it to run a task on an isolated target machine, vary the models used for planning and execution, and inspect tool approvals, recorded actions and outcomes.
 
