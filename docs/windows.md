@@ -42,6 +42,7 @@ from a source you trust. To update, run `noca router stop`, then the new install
 | Router | Every sandbox has its own key, because all of them reach the router from the same address. |
 | `task_command` | Runs Python source code, not Bash. The command can write only to the folder of its task. |
 | Network isolation | Weaker than on Linux. See below. |
+| Diagnostic data | MXC sends some to Microsoft. See below. |
 | Gateway stop | Ends the sandboxes. See below. |
 
 ### Limits of the sandbox
@@ -59,6 +60,18 @@ The sandbox does not isolate the network as well as the one on Linux:
 
 The sandbox limits the agent's own program. The browser and terminal that an agent uses
 on the target can reach whatever the target can reach, as with the original NOCA.
+
+### Diagnostic data sent to Microsoft
+
+Running a sandbox makes MXC send required diagnostic data to Microsoft: the start and
+end of a run, errors and program exits, with details such as exit codes, durations and
+random identifiers. Microsoft's documentation says that it holds no commands,
+credentials, user names or complete file paths.
+
+No setting of NOCA or MXC turns this off in the release that NOCA downloads. If you
+give this port to others, tell them about it. See
+[MXC diagnostic data](https://github.com/microsoft/mxc/blob/v1.2.0/docs/telemetry.md)
+and the [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement).
 
 ### After the gateway stops
 

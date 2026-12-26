@@ -1,5 +1,11 @@
 ## Security
 
+> **Unofficial Windows port.** NVIDIA does not maintain this copy. For a problem that
+> occurs only in the Windows port, open an issue in this repository, not with NVIDIA. An
+> issue is public, so leave out passwords, keys and the steps of an attack. For a problem
+> that also occurs in the original [NVIDIA/NOCA](https://github.com/NVIDIA/NOCA), follow the
+> instructions below.
+
 NVIDIA is dedicated to the security and trust of our software products and services, including all source code repositories managed through our organization.
 
 If you need to report a security issue, please use the appropriate contact points outlined below. **Please do not report security vulnerabilities through GitHub.** If a potential security issue is inadvertently reported via a public issue or pull request, NVIDIA maintainers may limit public discussion and redirect the reporter to the appropriate private disclosure channels.
